@@ -1,0 +1,112 @@
+# Windows — PocketFMFarmer.exe guide
+
+This is the no-install version for Windows. **One file: `PocketFMFarmer.exe`**
+— everything (Python, the farmer, and adb) is built into it. Nothing else
+needs to be installed on the computer.
+
+> The exe is built by whoever gave you this folder — see BUILDING.md if you
+> are the builder. If you don't have the exe yet, ask them for it.
+
+---
+
+## What you need
+
+- A **Windows 10 or 11 computer**
+- An **Android phone** with the **PocketFM app installed and signed in**
+- A **USB cable** that transfers data (the phone's own cable, or a decent
+  replacement — some cheap cables only charge)
+- About 20 minutes, once
+
+---
+
+## Step 1 — Prepare the phone (one time)
+
+1. **Install PocketFM** from the Play Store and sign in like normal.
+2. **Turn on USB debugging:**
+   - Phone **Settings → About phone** (Samsung: *About phone → Software
+     information*)
+   - Find **Build number** and **tap it 7 times** — you'll see "You are now
+     a developer"
+   - Go back, open **Developer options** (often under *System*, or search
+     "developer" in Settings)
+   - Turn on **USB debugging**
+3. **Screen lock:** if the phone needs a PIN/pattern to wake up, it's best
+   to remove it while farming (Settings → Security → Screen lock → None).
+   The program keeps the screen awake, but a locked screen pauses farming.
+   You can add the lock back later.
+
+## Step 2 — Start the program
+
+1. Put `PocketFMFarmer.exe` somewhere easy (e.g. your Desktop) and
+   **double-click it**.
+2. **If Windows shows a blue "Windows protected your PC" box:** click
+   **More info → Run anyway**. (The program isn't paid for with a digital
+   signature, so Windows warns the first time. It's safe — it only talks to
+   your phone.)
+3. A window called **PocketFM Farmer** opens. That's all — nothing else to
+   install.
+
+## Step 3 — Connect the phone
+
+1. **Plug the phone into the computer** with the USB cable.
+2. **Look at the phone:** a popup asks **"Allow USB debugging?"** → tick
+   **"Always allow from this computer"** → tap **Allow**.
+3. In the program window, under **1 · Phone**, press **Connect**.
+   It should save the device and say "PocketFM: installed".
+   - Phone not appearing? Press **Refresh**, re-check the cable, and make
+     sure you tapped **Allow** on the phone.
+   - Prefer no cable? Enter the phone's Wi-Fi adb address (`ip:port`) and
+     press **Connect Wi-Fi** — but USB is simpler and works the same.
+
+## Step 4 — Choose the series to farm
+
+Two easy ways (under **2 · Series to farm**):
+
+- **From the phone list:** open your series once in the PocketFM app, then
+  press **Read phone list** in the program, pick your series from the
+  dropdown, press **Use selected**.
+- **From a link:** in the PocketFM app open the series → **Share → Copy
+  link** → paste it into the box → **Use link / hash**.
+
+Either way the program opens the series page on the phone and asks you to
+**confirm the title** — check it's the right series (you can correct it).
+Then press the big **▶ Start farming** button.
+
+## Step 5 — Let it farm
+
+- **Leave the program window open** and the phone plugged in. The phone
+  starts tapping through the ad unlocks by itself.
+- **Don't use the phone** while farming — the program is driving the screen.
+- PocketFM allows a limited number of ads per day. When the limit is reached
+  the program automatically switches to just playing your series, and
+  resumes farming after midnight. Nothing for you to do.
+- The top bar shows the state, the wall (last unlocked episode), and the
+  chain count. The **Activity** box shows what's happening.
+- **To stop:** press **■ Stop**, or just close the window.
+
+## If something goes wrong
+
+1. Press **Check health** — it lists `[ok]`, `[WARN]`, `[FAIL]` lines.
+2. Common fixes:
+   - **No phone visible** → re-plug the cable, accept the USB debugging
+     popup, press Refresh
+   - **PocketFM missing** → install and sign in on the phone first
+   - **Phone list empty** → open a series in the app once (the list reads
+     the app's cache; a rooted phone makes this reliable) — or just use the
+     Share → Copy link method
+   - **Nothing happens when farming** → the phone screen may be locked or
+     asleep; wake it and press Connect again
+3. **Open logs folder** shows the detailed logs (`adwatch.log`,
+   `keeper.log`) if you need to investigate.
+
+## Where things are stored
+
+Your settings, progress and logs live in
+`%LOCALAPPDATA%\PocketFMFarmer` (press **Open logs folder** to see them).
+Moving or updating the exe never loses your settings.
+
+## Privacy
+
+The program never touches your PocketFM account and stores no credentials —
+it only drives the app already signed in on your phone, over the USB/Wi-Fi
+connection you set up. Nothing is sent anywhere.

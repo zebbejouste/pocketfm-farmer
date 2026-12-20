@@ -1,0 +1,56 @@
+# Building PocketFMFarmer.exe
+
+The Windows version is a single file, `PocketFMFarmer.exe`, built from this
+folder with [PyInstaller](https://pyinstaller.org). PyInstaller can only
+build a Windows exe **on Windows**, so pick one of these routes:
+
+## Route A — GitHub Actions (no Windows computer needed)
+
+1. Create a **private** repository on github.com (private is fine — the
+   build never needs it public).
+2. Upload the contents of this `pocketfm-farmer` folder to it (the web
+   interface's "Upload files" is enough, or `git push`).
+   Make sure `.github/workflows/build-windows.yml`,
+   `PocketFMFarmer.spec` and the `.py` files are all included.
+3. Open the repo's **Actions** tab → select **Build Windows exe** →
+   **Run workflow** (branch: main).
+4. When it finishes (~3–5 minutes), open the run → **Artifacts** →
+   download `PocketFMFarmer-windows` → unzip → inside is `PocketFMFarmer.exe`.
+5. Hand that exe to the user (WINDOWS.md is their guide).
+
+The workflow also fires automatically on any `v*` git tag.
+
+## Route B — Build on any Windows computer
+
+1. Install Python from https://www.python.org/downloads/ — **tick "Add
+   python.exe to PATH"** in the installer.
+2. Double-click **`build-windows.bat`** in this folder.
+   It installs PyInstaller, downloads Google's Android platform-tools
+   (fresh, unmodified — only `adb.exe` + its DLLs are bundled), builds, and
+   prints the path: `dist\PocketFMFarmer.exe`.
+3. Rerun the script any time you change the code.
+
+## What goes into the exe
+
+- `pocketfm_farmer.py` (entry) + `gui.py` (the interface) + `config.py` /
+  `devui.py` (frozen as modules)
+- `adwatch.py`, `keeper.py`, `edge_scan.py` bundled as data — the GUI runs
+  them as hidden workers (`PocketFMFarmer.exe --worker <name>`)
+- `adb/` — Google's `adb.exe` (+ DLLs), downloaded at build time
+- **Nothing personal**: user settings (`config.json`), progress
+  (`state.json`) and logs are created on the user's machine under
+  `%LOCALAPPDATA%\PocketFMFarmer`, never baked into the exe.
+
+## Notes
+
+- The exe is **not code-signed**, so Windows SmartScreen shows "Windows
+  protected your PC" on first run (More info → Run anyway). WINDOWS.md
+  tells users this. A paid code-signing certificate removes the warning.
+- `uiautomator2`/`websocket-client` are deliberately **not** bundled — the
+  tool falls back to plain adb, which is bundled. (On Linux/mac the pip
+  extras still speed things up; see README.md.)
+- For **public** distribution, check Google's Android SDK license terms for
+  redistributing unmodified platform-tools; the build script always fetches
+  them fresh from Google rather than committing binaries.
+- Linux/mac users don't need any of this — they run the CLI directly
+  (README.md / START-HERE.md).

@@ -1,0 +1,14 @@
+{
+  "device": {
+    "serial": "",
+    "wifi": "",
+    "auto": true
+  },
+  "series": {
+    "title": "",
+    "show_hash": "",
+    "deeplink": "",
+    "wall_season": null,
+    "wall_ep": null
+  }
+}
