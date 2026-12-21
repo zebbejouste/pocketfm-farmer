@@ -242,8 +242,10 @@ def _save_series(cfg, serial, show_hash, title):
     cfg["series"]["title"] = title
     cfg["series"]["show_hash"] = show_hash
     cfg["series"]["deeplink"] = ""  # derived from show_hash by config.py
-    say("reading the unlock frontier from the phone's cache (this can take a "
-        "minute) ...")
+    rooted = config.option(cfg, "root")
+    if rooted:
+        say("reading where your unlocked episodes end from the phone's saved "
+            "lists (root; this can take a minute) ...")
     wall = _set_wall(serial, show_hash)
     cfg["series"]["wall_season"] = wall[0] if wall else None
     cfg["series"]["wall_ep"] = wall[1] if wall else None
@@ -255,10 +257,14 @@ def _save_series(cfg, serial, show_hash, title):
     say(f"series saved: {title!r}  (show {show_hash})")
     if wall:
         say(f"wall (last unlocked): {config.ep_label(*wall)}")
+    elif rooted:
+        say("wall: not in the phone's saved lists yet — the farmer finds it "
+            "on screen during the first unlock (or open the series' episode "
+            "list in the PocketFM app, scroll to your last unlocked episode, "
+            "and choose the series again)")
     else:
-        say("wall: unknown yet — the watcher learns it from the app on the "
-            "first unlock; scrolling the series' episode list near the "
-            "frontier in the app once makes the scan exact")
+        say("wall: unknown yet — the farmer finds your last unlocked episode "
+            "on screen during the first unlock")
     say()
     say("start farming:  python3 farmer.py run")
 

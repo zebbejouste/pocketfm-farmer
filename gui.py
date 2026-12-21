@@ -1430,8 +1430,11 @@ class App:
         self._thread(lambda: self._save_series(serial, show_hash, title))
 
     def _save_series(self, serial, show_hash, title):
-        self._log("reading the unlock frontier from the phone's cache "
-                  "(this can take a minute) ...")
+        cfg = config.load()
+        rooted = config.option(cfg, "root")
+        if rooted:
+            self._log("reading where your unlocked episodes end from the "
+                      "phone's saved lists (root; this can take a minute) ...")
         wall = set_wall(serial, show_hash)
         cfg = config.load()
         old = cfg["series"].get("show_hash") or ""
@@ -1451,9 +1454,15 @@ class App:
         self._event("series saved: %r (show %s)" % (title, show_hash))
         if wall:
             self._event("wall (last unlocked): " + config.ep_label(*wall))
+        elif rooted:
+            self._event("wall: not in the phone's saved lists yet — the "
+                        "farmer finds it on screen during the first unlock "
+                        "(or open the series' episode list in the PocketFM "
+                        "app, scroll to your last unlocked episode, and "
+                        "choose the series again)")
         else:
-            self._event("wall: unknown yet — the watcher learns it from the "
-                        "app on the first unlock")
+            self._event("wall: unknown yet — the farmer finds your last "
+                        "unlocked episode on screen during the first unlock")
         self._event("ready — press 'Start farming'")
 
     # ---- farming controls
