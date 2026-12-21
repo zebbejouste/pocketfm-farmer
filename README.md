@@ -26,6 +26,7 @@ Plug in your phone, pick a series and press Start. The program taps through the 
 - [Remove everything](#remove-everything)
 - [Command reference](#command-reference)
 - [How it works](#how-it-works)
+- [License](#license)
 
 ## What you need
 
@@ -248,3 +249,7 @@ The program controls the phone with `adb`, Google's standard Android tool. It re
 | `version.py` | The version number |
 
 To build the Windows app yourself, see [BUILDING.md](BUILDING.md).
+
+## License
+
+Free to use, change and share under the MIT License: see [LICENSE](LICENSE).
