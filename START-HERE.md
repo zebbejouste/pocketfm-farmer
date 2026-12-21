@@ -4,11 +4,13 @@ This guide walks you through everything, step by step, no technical knowledge
 needed. Follow the steps in order. If a step says "you should see something",
 check that it appears before moving on — if not, stop and re-read that step.
 
-**This guide is for Mac and Linux computers. Commands are written as
-`python3 farmer.py ...` — type them exactly like that.**
+**This guide is for the command-line version on Mac and Linux computers.
+Commands are written as `python3 farmer.py ...` — type them exactly like
+that.**
 
-> **On Ubuntu with a desktop,** there is an easier way with a window: see
-> [Ubuntu: get started](README.md#ubuntu-get-started). On a Mac, see
+> **There's an easier way with a window** on Ubuntu with a desktop and on a
+> Mac, with nothing to install: see
+> [Ubuntu: get started](README.md#ubuntu-get-started) or
 > [Mac: get started](README.md#mac-get-started).
 
 > **Windows users: skip this guide.** There's a no-install version for
@@ -61,25 +63,22 @@ ADB is a small program that lets your computer talk to your phone.
 
 ### Mac
 
-1. Go to: **https://developer.android.com/tools/releases/platform-tools**
-2. Find the **Mac** download link and download the zip file
-3. In your Downloads folder, **double-click** the zip — it creates a
-   `platform-tools` folder
-4. Open a Finder window, click **Go → Home** in the top menu, and drag the
-   `platform-tools` folder into your Home folder
-5. Open **Terminal** and paste this one line, then press Enter:
+1. Install **Homebrew**, a free installer for tools like this one: open
+   **https://brew.sh**, copy the one line shown there, paste it into
+   **Terminal** and press Enter. It asks for your Mac password.
+2. When it finishes, paste this line and press Enter. It installs ADB and two
+   small tools the farmer needs that Macs don't come with:
 
    ```
-   echo 'export PATH="$HOME/platform-tools:$PATH"' >> ~/.zshrc
+   brew install android-platform-tools flock coreutils
    ```
 
-6. **Close Terminal and open it again**
-7. Type `adb version` and press Enter — you should see a version number
-8. The farmer also needs two small tools that Macs don't come with. Install
-   [Homebrew](https://brew.sh), then run `brew install flock coreutils`
+3. **Close Terminal and open it again**
+4. Type `adb version` and press Enter — you should see a version number
 
-> Mac support hasn't been tested. If something doesn't work, please open an
-> issue.
+> The command-line version hasn't been tested on a Mac. If something doesn't
+> work, please open an issue — or use the [Mac app](README.md#mac-get-started)
+> instead.
 
 ### Linux
 
@@ -133,8 +132,9 @@ You need to open a terminal **inside that folder**:
 3. **Look at your phone:** a popup will appear asking **"Allow USB debugging?"**
    — tick the box that says **"Always allow from this computer"**, then tap
    **Allow**
-4. The program will print a list of checks. When it finishes saying the phone
-   is connected (and warns if PocketFM is missing), you're good
+4. You should see **`device saved: ...`** and **`PocketFM: installed`**. If it
+   says PocketFM is not installed, install it on the phone and sign in, then
+   run `connect` again
 
 > Tip: if the phone's battery is low, plug it into a wall charger too — but
 > the USB cable to the computer must stay connected. Some desktop USB ports
@@ -150,10 +150,17 @@ You need to open a terminal **inside that folder**:
    Copy link** and send it to yourself (for example, by email). Then press
    Enter to choose **1** and paste it. The other two choices only work on rooted phones
    with the root option on (`python3 farmer.py options --root on`)
-3. The program will show you the title it found — **check that it's the right
-   series** and confirm (you can also type the exact title if it got it wrong)
+3. The program opens the series on the phone and shows the title it found —
+   **check that it's the right series**. Press Enter to keep it, or type the
+   exact title if it got it wrong
 4. The title matters: the farmer uses it to recognize the series page, so it
    must match what the app shows
+5. You should see **`series saved: ...`**. On a phone without root, the next
+   line says **`wall: unknown yet`**. That's normal: the farmer finds your last
+   unlocked episode by itself during the first unlock
+
+To switch to another series later, stop farming and run `series` again. The
+program remembers how far each series got.
 
 ---
 
@@ -167,16 +174,48 @@ You need to open a terminal **inside that folder**:
    - Computer stays on (don't let it go to sleep if it can avoid it)
    - **Don't use the phone for anything else** while farming — the farmer is
      driving the screen
-4. To **stop**, press **Ctrl+C** in the terminal window (or just close the
-   window)
+4. To **stop**, press **Ctrl+C** in the terminal window, or run
+   `python3 farmer.py stop` in another terminal
 
 ### Checking on it later
 
 - `python3 farmer.py status` — shows whether it's running and the latest log
   lines
+- `python3 farmer.py --version` — shows which version you have
 - PocketFM allows a limited number of ads per day. When the limit is reached
   the farmer automatically switches to just playing your series, and resumes
   farming after midnight. This is normal — no action needed
+
+---
+
+## Optional features (both off unless you turn them on)
+
+Most people don't need either one. Change them while farming is stopped. The
+[README](README.md#optional-features) explains each in full.
+
+- **Faster control** reads and taps the screen much faster, and finds more ad
+  close buttons. It works on every phone and doesn't need root. It copies one
+  small script (about 4 MB, not an app) to the phone:
+
+  ```
+  pip install uiautomator2 websocket-client
+  python3 farmer.py options --install-uiautomator2
+  ```
+
+  To remove it again: `python3 farmer.py options --remove-uiautomator2`
+
+- **Use root** is for **rooted phones only**. It lets the program read
+  PocketFM's saved episode lists, so `series` can list your series (choices
+  2 and 3) and the farmer knows right away where your unlocked episodes end:
+
+  ```
+  python3 farmer.py options --root on
+  ```
+
+  The first time, allow **Shell** in the phone's root app (such as Magisk).
+  To turn it off: `python3 farmer.py options --root off`
+
+`python3 farmer.py options` on its own shows what's on.
 
 ---
 
@@ -189,8 +228,12 @@ You need to open a terminal **inside that folder**:
      terminal afterwards; accept the USB debugging popup on the phone
    - **farmer keeps recovering, nothing happens** → the screen may be locked
      or asleep: wake/unlock the phone and re-run `connect`
-   - **series not found** → open the series in the PocketFM app once, then
-     run `series` again
+   - **"that does not look like a PocketFM show URL or hash"** → copy the
+     link again: open the series on pocketfm.com and copy the address, or use
+     **Share → Copy link** in the app, then run `series` again
+   - **choices 2 or 3 of `series` find nothing** → they need a rooted phone
+     with `options --root on`. Open the series in the PocketFM app once and
+     try again — or choose **1** and paste the link
 
 **Rules of thumb:** one phone = one farmer. Keep the phone charged and
 connected. Don't share the phone while it's farming.
