@@ -1288,6 +1288,8 @@ log(f"faster control (uiautomator2): {U2.status}; "
     f"root: {'on' if config.option(CFG, 'root') else 'off'}")
 log(f"resumed checkpoint: {CKPT}")
 set_state(CKPT["state"])
+STARTED_AT = time.time()
+HAND_STARTED_WINDOW = 600  # s after start in which a running ad counts as an offer
 LAST_PROGRESS = 0.0
 LAST_MEDIA = {"position": None}
 STALL_TICKS = 0
@@ -1378,8 +1380,13 @@ while True:
                 UNKNOWN_SINCE = time.time()
             waited = time.time() - UNKNOWN_SINCE
             in_ad = bool(node_bounds(xml, INAPP_AD_RE))
-            if in_ad and time.time() - LAST_UNLOCK_TAP < 1800:
-                set_state("CHAIN")  # e.g. a restart in the middle of an offer
+            if in_ad and (time.time() - LAST_UNLOCK_TAP < 1800 or
+                          time.time() - STARTED_AT < HAND_STARTED_WINDOW):
+                # e.g. a restart in the middle of an offer, or an ad the user
+                # started by hand just before pressing Start: let it finish
+                if CKPT["state"] != "CHAIN":
+                    log("an ad is already playing; letting it finish")
+                set_state("CHAIN")
             if CKPT["state"] == "CHAIN" and \
                     waited < (INAPP_AD_LIMIT if in_ad else UNKNOWN_LIMIT):
                 # mid-chain the ad itself dumps as "unknown" while it loads,

@@ -19,6 +19,7 @@ Plug in your phone, pick a series and press Start. The program taps through the 
 - [Ubuntu: get started](#ubuntu-get-started)
 - [Mac: get started](#mac-get-started)
 - [Linux and Mac without the window](#linux-and-mac-without-the-window)
+- [Start faster](#start-faster)
 - [While it's running](#while-its-running)
 - [Optional features](#optional-features)
 - [Troubleshooting](#troubleshooting)
@@ -53,7 +54,7 @@ You don't need to install Python or anything else.
 1. **Download** `PocketFMFarmer.exe` from the [latest release](../../releases/latest) and double-click it. If Windows says "Windows protected your PC", click **More info → Run anyway**. The warning appears because the program isn't signed.
 2. **Connect the phone.** Plug it in, tap **Allow** on the phone when it asks about USB debugging, then press **Connect** in the program.
 3. **Choose a series.** Copy its link: in the PocketFM app, open the series and tap **Share → Copy link**, or open the series on [pocketfm.com](https://pocketfm.com) and copy the address from your browser. Paste it into **Series link**, press **Use link**, and check that the title it shows is right.
-4. **Press Start farming.**
+4. **Press Start farming.** To start faster, first scroll to the blue banner in the PocketFM app: see [Start faster](#start-faster).
 
 There's a more detailed walkthrough in the [Windows guide](WINDOWS.md).
 
@@ -110,7 +111,7 @@ python3 farmer.py series     # press Enter, then paste the series' link
 python3 farmer.py run        # start farming; Ctrl+C stops it
 ```
 
-New to the terminal? The [step-by-step guide](START-HERE.md) explains every step.
+Before `run`, see [Start faster](#start-faster). New to the terminal? The [step-by-step guide](START-HERE.md) explains every step.
 
 **On a Mac,** also run `brew install android-platform-tools flock coreutils`. Mac support hasn't been tested.
 
@@ -122,6 +123,18 @@ loginctl enable-linger $USER                 # optional: keep running when logge
 ```
 
 Check on it with `python3 farmer.py status`, and stop it with `python3 farmer.py stop`.
+
+## Start faster
+
+The farmer starts from whatever the phone is showing. To save it the search, do this before you start farming:
+
+1. In the PocketFM app, open your series.
+2. Scroll to the blue **"Unlock … episodes"** banner just below your last unlocked episode.
+3. Leave it on screen, and start farming.
+
+The farmer taps the banner right away, and works out your last unlocked episode from the rows above it. Otherwise it scrolls to find the banner, which can take a long time when many episodes are unlocked.
+
+If an ad is already playing when you start, the farmer lets it finish instead of cancelling it.
 
 ## While it's running
 
@@ -226,6 +239,7 @@ Start with **Check health** on Windows, or `python3 farmer.py doctor`. It checks
 | Wi-Fi won't connect | Windows: press **How to connect ...** and open the **Wi-Fi** tab. Linux and Mac: connect by USB once and run `adb tcpip 5555`, or on Android 11 and newer turn on **Wireless debugging** and pair with `adb pair`. |
 | **Read phone list** doesn't work | It needs a rooted phone with **Use root** on. Paste the series' link instead. |
 | Nothing happens after Start | Wake and unlock the phone, then press **Connect** again. |
+| It scrolls for a long time looking for the banner | Stop, scroll to the blue banner in the PocketFM app yourself, then start again. See [Start faster](#start-faster). |
 | It opens the wrong page or keeps restarting | Choose the series again. The title must match the PocketFM app exactly. |
 | "Another instance holds the lock" | The program is already running. Close the other copy, or run `python3 farmer.py stop`. |
 

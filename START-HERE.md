@@ -166,6 +166,12 @@ program remembers how far each series got.
 
 ## Step 7 — Start farming
 
+> **Tip, to start faster:** in the PocketFM app, open your series and scroll
+> to the blue **"Unlock … episodes"** banner just below your last unlocked
+> episode. Leave it on screen and start farming: the farmer taps it right
+> away. Otherwise it scrolls to find the banner, which can take a long time
+> when many episodes are unlocked.
+
 1. Type `python3 farmer.py run` and press Enter
 2. The phone will start working by itself: it opens PocketFM, finds the
    "Unlock episodes with ads" banner, and taps through the ads
@@ -228,6 +234,9 @@ Most people don't need either one. Change them while farming is stopped. The
      terminal afterwards; accept the USB debugging popup on the phone
    - **farmer keeps recovering, nothing happens** → the screen may be locked
      or asleep: wake/unlock the phone and re-run `connect`
+   - **it scrolls for a long time looking for the banner** → stop it with
+     Ctrl+C, scroll to the blue banner in the PocketFM app yourself, then run
+     `python3 farmer.py run` again
    - **"that does not look like a PocketFM show URL or hash"** → copy the
      link again: open the series on pocketfm.com and copy the address, or use
      **Share → Copy link** in the app, then run `series` again

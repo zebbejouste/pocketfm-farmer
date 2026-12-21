@@ -551,6 +551,14 @@ class App:
         # 3 — farm
         f_run = ttk.LabelFrame(self.root, text="3 · Farm")
         f_run.pack(fill="x", **pad)
+        ttk.Label(
+            f_run, justify="left", wraplength=680,
+            text="Tip, to start faster: in the PocketFM app, open your series "
+                 "and scroll to the blue \u201cUnlock \u2026 episodes\u201d banner "
+                 "just below your last unlocked episode. Leave it on screen and "
+                 "press Start farming: the farmer taps it right away. Otherwise "
+                 "it scrolls to find the banner, which can take a long time when "
+                 "many episodes are unlocked.").pack(anchor="w", padx=10, pady=(6, 0))
         row5 = ttk.Frame(f_run)
         row5.pack(fill="x", padx=6, pady=6)
         self.btn_start = ttk.Button(row5, text="▶  Start farming",

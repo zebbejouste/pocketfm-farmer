@@ -84,6 +84,12 @@ later, press **Stop**, pick it and press **Use selected**: there are no more
 questions, and the program remembers how far it was. Then press the big
 **▶ Start farming** button.
 
+> **Tip, to start faster:** in the PocketFM app, open your series and scroll
+> to the blue **"Unlock … episodes"** banner just below your last unlocked
+> episode. Leave it on screen and start farming: the farmer taps it right
+> away. Otherwise it scrolls to find the banner, which can take a long time
+> when many episodes are unlocked.
+
 Rest the mouse on **phone**, **series**, **wall**, **chains** or **last
 unlock** at the top of the window to see what it means.
 
@@ -167,6 +173,9 @@ farmer finds your last unlocked episode on screen.
    - **PocketFM missing** → install and sign in on the phone first
    - **Nothing happens when farming** → the phone screen may be locked or
      asleep; wake it and press Connect again
+   - **It scrolls for a long time looking for the banner** → press **Stop**,
+     scroll to the blue banner in the PocketFM app yourself, then press
+     **Start farming** again
    - **"Bad link / hash"** → copy the link again: in the PocketFM app use
      **Share → Copy link**, or copy the series' address from pocketfm.com
    - **Faster control won't install** → check the phone is connected and
