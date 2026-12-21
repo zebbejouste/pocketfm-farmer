@@ -1,3 +1,12 @@
+**What's new in 1.2**
+
+- **Paste a link to add a series.** It works on every phone: in the PocketFM app use **Share → Copy link**, or copy the series' address from pocketfm.com. Reading the phone's list stays available for rooted phones.
+- **The version is shown** in the window title, in **Check health** and in the logs. On a Mac it no longer says 0.0.0.
+- **Faster control comes back by itself.** If it stops working while farming, it's tried again every 10 minutes.
+- **The log stays small.** At 5 MB a new one starts, and the last three are kept.
+- **Both options explain themselves.** Rest the mouse on **Faster control** or **Use root** to see everything it turns on. The README and the guides describe both in full.
+- **MIT license.**
+
 | Your computer | Download |
 |---|---|
 | **Windows 10 or 11** | `PocketFMFarmer.exe` |
