@@ -44,7 +44,8 @@ needs to be installed on the computer.
    **More info → Run anyway**. (The program isn't paid for with a digital
    signature, so Windows warns the first time. It's safe — it only talks to
    your phone.)
-3. A window called **PocketFM Farmer** opens. That's all — nothing else to
+3. A window called **PocketFM Farmer** opens, with its version number in the
+   title (for example **PocketFM Farmer 1.2**). That's all — nothing else to
    install.
 
 ## Step 3 — Connect the phone
@@ -73,13 +74,15 @@ Under **2 · Series to farm**:
   or open it on pocketfm.com in your browser and copy the address.
 - **From the phone list (rooted phones only):** tick **Use root** under
   **Options**, open your series once in the PocketFM app, then press **Read
-  phone list**, pick your series from the dropdown, press **Use selected**.
+  phone list**, pick your series from **Added before**, and press **Use
+  selected**. See [Use root](#use-root) below.
 
 For a new series the program opens its page on the phone and asks you to
 **confirm the title** — check it's the right series (you can correct it).
-The series then stays in the dropdown. To switch back to it later, press
-**Stop**, pick it and press **Use selected**: there are no more questions, and
-the program remembers how far it was. Then press the big **▶ Start farming** button.
+The series then stays in the **Added before** list. To switch back to it
+later, press **Stop**, pick it and press **Use selected**: there are no more
+questions, and the program remembers how far it was. Then press the big
+**▶ Start farming** button.
 
 Rest the mouse on **phone**, **series**, **wall**, **chains** or **last
 unlock** at the top of the window to see what it means.
@@ -94,23 +97,66 @@ unlock** at the top of the window to see what it means.
   resumes farming after midnight. Nothing for you to do.
 - The top bar shows the state, the wall (last unlocked episode), and the
   chain count. The **Activity** box shows what's happening.
-- **To stop:** press **■ Stop**, or just close the window.
+- **To stop:** press **■ Stop**, or close the window. While farming, closing
+  asks first whether to stop the farmer.
 
 ## Options (both off by default)
 
-- **Faster control (uiautomator2)** — taps and reads the screen much faster.
-  It needs the uiautomator2 script on the phone. **Install uiautomator2
-  script** explains what that is and copies it only if you press Yes; no app
-  is installed. Without the script, farming still works, with the slower
-  normal control. **Remove uiautomator2 from phone** switches it off and
-  deletes the script.
-- **Use root** — only for **rooted** phones. Lets the program read PocketFM's
-  saved episode list, so **Read phone list** works and it knows exactly where
-  your unlocked episodes end. It only reads. The phone may ask you to allow
-  root for "Shell" the first time.
+Most people don't need either one. Rest the mouse on an option to see
+everything it turns on. The [README](README.md#optional-features) has the
+full details.
 
-If farming is already running, press Stop, then Start, after changing
-"Faster control".
+If farming is already running, press **Stop**, then **Start**, after
+changing an option.
+
+### Faster control (uiautomator2)
+
+Works on every phone, and doesn't need root. It uses the uiautomator2
+script: one file of about 4 MB on the phone, not an app, so no icon appears.
+It turns on:
+
+- **Quicker screen reads and taps:** a fraction of a second instead of
+  several seconds for each look at the screen
+- **More ad close buttons:** it also looks inside an ad's web page
+- **The "Last unlocked" shortcut** on phones of every screen size (without
+  it, only on 1080-pixel-wide screens)
+
+Without it, farming still works, with the slower normal control. If the
+script stops working while farming, the program tries it again every 10
+minutes.
+
+- **Turn it on:** press **Install uiautomator2 script ...** or tick
+  **Faster control**. A message explains what gets installed; press **Yes**.
+  **Faster control** is ticked once it works.
+- **The note beside the buttons** says what's on the phone, such as
+  **installed** or **not installed — using the slower normal control**. A
+  button is gray when there is nothing for it to do.
+- **Stop using it:** untick **Faster control**. The script stays on the
+  phone, unused.
+- **Remove it:** press **Remove uiautomator2 from phone**. This deletes the
+  script and switches **Faster control** off.
+
+Install and remove only work while farming is stopped.
+
+### Use root
+
+For **rooted** phones only, for example phones rooted with Magisk. It lets
+the program read the episode lists PocketFM saves on the phone. It only
+reads, and never changes anything in PocketFM. It turns on:
+
+- **Read phone list:** adds the series you've opened in the PocketFM app to
+  **Added before**
+- **Choosing a series:** finds right away where your unlocked episodes end
+- **While farming:** checks that again every 15 minutes, so the farmer
+  looks for the next episode in the right place
+
+Without root, farming still works: you paste the series' link, and the
+farmer finds your last unlocked episode on screen.
+
+- **Turn it on:** tick **Use root**. When the phone's root app asks, allow
+  **Shell**. A message then says whether root works and lists what it turns
+  on.
+- **Turn it off:** untick **Use root**. Nothing in PocketFM needs undoing.
 
 ## If something goes wrong
 
@@ -119,11 +165,21 @@ If farming is already running, press Stop, then Start, after changing
    - **No phone visible** → re-plug the cable, accept the USB debugging
      popup, press Refresh
    - **PocketFM missing** → install and sign in on the phone first
-   - **Phone list empty** → open a series in the app once (the list reads
-     the app's cache, which needs a rooted phone with **Use root** on) — or use the
-     Share → Copy link method
    - **Nothing happens when farming** → the phone screen may be locked or
      asleep; wake it and press Connect again
+   - **"Bad link / hash"** → copy the link again: in the PocketFM app use
+     **Share → Copy link**, or copy the series' address from pocketfm.com
+   - **Faster control won't install** → check the phone is connected and
+     unlocked, press **Stop** if farming, and try again. Farming still works
+     without it.
+   - **"No root access"** → the phone must be rooted, and its root app must
+     allow **Shell** (`com.android.shell`). Then tick **Use root** again.
+   - **Read phone list finds nothing** → it needs **Use root** on. Open the
+     series in the PocketFM app once, then press **Read phone list** again —
+     or paste the series' link instead.
+   - **The last unlocked episode looks out of date** (with **Use root** on) →
+     open the series' episode list in the PocketFM app and scroll to your last
+     unlocked episode once
 3. **Open logs folder** shows the detailed logs (`adwatch.log`,
    `keeper.log`) if you need to investigate.
 
