@@ -20,11 +20,22 @@ build a Windows exe **on Windows**, so pick one of these routes:
 4. When it finishes (~3–5 minutes), open the run → **Artifacts** →
    download `PocketFMFarmer-windows` → unzip → inside is `PocketFMFarmer.exe`.
 
-**To publish a release,** set the number in `version.py`, then push a matching tag
-such as `v1.2` (the release stops if they differ). The workflow **Release**
-then builds the Windows, Mac and Ubuntu versions, checks that they start, and
-publishes them with the text in `.github/release-notes.md`. The download links
-in the guides point to the latest release.
+**To publish a release:**
+
+1. Set the number in `version.py` and commit.
+2. On an Apple chip Mac, build the Apple chip version from that commit with
+   `bash build-mac.command` (see [Mac: the .dmg](#mac-the-dmg)). GitHub rarely
+   has an Apple chip machine free, so this version always comes from a Mac.
+3. Push `dist/PocketFMFarmer-arm64.dmg`, as the only file, to a branch named
+   `apple-dmg`. Put its checksum in `.github/apple-dmg.sha256`, in the form
+   `<checksum>  PocketFMFarmer-arm64.dmg` (from `shasum -a 256`), and commit.
+4. Push a tag that matches `version.py`, such as `v1.5` (the release stops if
+   they differ). The workflow **Release** builds the Windows, Intel Mac and
+   Ubuntu versions, checks that they start, adds the Apple chip file once its
+   checksum matches, and publishes all four with the text in
+   `.github/release-notes.md`. The `apple-dmg` branch can be deleted afterwards.
+
+The download links in the guides point to the latest release.
 
 ## Route B — Build on any Windows computer
 
@@ -51,7 +62,10 @@ in the guides point to the latest release.
 
 On a Mac, run `bash build-mac.command`. It makes `dist/PocketFMFarmer-arm64.dmg`
 (Apple chip) or `dist/PocketFMFarmer-x86_64.dmg` (Intel), for Macs with the same
-kind of chip. On GitHub, the workflow **Build Mac app** makes both.
+kind of chip. On GitHub, the workflow **Build Mac app** makes the Intel one.
+
+For the Apple chip version, use python.org's Python 3.13, not Homebrew's: the
+app then runs on macOS 11 and newer, instead of only the Mac's own version.
 
 The app isn't signed by a paid Apple developer account, so macOS blocks it on
 other Macs until the user presses **Open Anyway** in Privacy & Security.

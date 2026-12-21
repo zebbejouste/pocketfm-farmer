@@ -9,7 +9,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel]   # Apple chip, Intel chip
+        # Intel only: GitHub rarely has an Apple chip machine free, so that
+        # version is built on a Mac and added by release.yml (see BUILDING.md)
+        os: [macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

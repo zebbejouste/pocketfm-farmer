@@ -41,6 +41,12 @@ jobs:
           path: files
           merge-multiple: true
 
+      - name: Add the Apple chip version, built on a Mac
+        run: |
+          git fetch -q --depth 1 origin apple-dmg
+          git show FETCH_HEAD:PocketFMFarmer-arm64.dmg > files/PocketFMFarmer-arm64.dmg
+          cd files && sha256sum -c ../.github/apple-dmg.sha256
+
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
