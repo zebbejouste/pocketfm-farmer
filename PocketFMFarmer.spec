@@ -21,7 +21,13 @@ a = Analysis(
     pathex=['.'],
     binaries=[],
     datas=datas,
+    # The worker scripts are bundled as datas and run via runpy.run_path, so
+    # PyInstaller never sees their imports on its own. Listing them here makes
+    # it scan them; the stdlib modules only they use are named explicitly too.
     hiddenimports=['gui', 'config', 'devui',
+                   'adwatch', 'keeper', 'edge_scan',
+                   'logging.handlers', 'xml.etree.ElementTree',
+                   'xml.parsers.expat',
                    'tkinter', 'tkinter.ttk', 'tkinter.messagebox',
                    'tkinter.simpledialog'],
     hookspath=[],
