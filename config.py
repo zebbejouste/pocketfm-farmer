@@ -267,6 +267,25 @@ def switch_progress(old, new, wall=None):
     return back
 
 
+def page_title(xml):
+    """The title in the bar at the top of a series page, beside its Back
+    button; "" if there is none. Android's own Back button, at the bottom of
+    the screen, can be in the dump too, so the topmost one counts. Page text
+    scrolled underneath the bar (writer, narrator) comes before the button."""
+    backs = [(int(m.group(1)), int(m.group(2)), m.end()) for m in re.finditer(
+        r'content-desc="Back"[^>]*bounds="\[\d+,(\d+)\]\[\d+,(\d+)\]"',
+        xml or "")]
+    if not backs:
+        return ""
+    y1, y2, end = min(backs)
+    for tag in re.findall(r"<node[^>]*>", xml[end:]):
+        text = re.search(r'\btext="([^"]*[^\W\d_][^"]*)"', tag)
+        b = re.search(r'bounds="\[\d+,(\d+)\]\[\d+,(\d+)\]"', tag)
+        if text and b and y1 <= (int(b.group(1)) + int(b.group(2))) / 2 <= y2:
+            return text.group(1).strip()
+    return ""
+
+
 def reset_series():
     """Forget every series and all progress, e.g. for another PocketFM
     account. The phone connection, the options and the logs stay."""

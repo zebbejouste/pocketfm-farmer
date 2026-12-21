@@ -14,7 +14,7 @@ States:
 The target series and the device come from config.json (see farmer.py).
 Checkpoint: state.json (state, counters, wall position) reloaded on restart.
 """
-import re, subprocess, time, os, json, datetime
+import re, subprocess, time, os, json, datetime, html
 try:
     import fcntl  # POSIX advisory locks
 except ImportError:  # Windows: msvcrt byte locks instead
@@ -116,6 +116,10 @@ def adb(*args, timeout=30):
     return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
                           encoding="utf-8", errors="replace")
 
+# How the season-less app marks rows: price under a locked episode, download
+# button beside an unlocked one.
+LOCKED_RE = r'show_detail_episode_lock_message|text="\d+ coins to unlock now"'
+UNLOCKED_RE = r'content-desc="Download Episode"'
 LOAD_MORE_RE = r'text="LOAD MORE[^"]*"'
 
 def adb_sh(*args):
@@ -575,6 +579,8 @@ def refresh_edge():
 # ---------------------------------------------------------------- state handlers
 
 CKPT = load_ckpt()
+# Search counters of the previous run say nothing about this one
+CKPT["season_jumps"] = CKPT["hunt_swipes"] = 0
 LAST_UNLOCK_TAP = CKPT.get("last_unlock", 0.0)
 LAST_PROGRESS = 0.0
 LAST_MEDIA = {"position": None}
@@ -832,8 +838,15 @@ def learn_wall_episode(xml, cta_node):
     eps = [e for e in parse_eps(xml) if e[2] < cta_node[1]]
     if eps:
         s, e, _ = max(eps, key=lambda t: t[2])  # closest above the banner
+        below = [t for t in parse_eps(xml) if t[2] > cta_node[1]]
+        if below and not s:
+            # The row right above can be hidden behind the page's header;
+            # the first locked one, right below, tells its number too.
+            nxt = min(below, key=lambda t: t[2])[1] - 1
+            if 0 <= nxt - e <= 3:
+                e = nxt
         old = (CKPT.get("wall_season"), CKPT.get("wall_ep"))
-        if None not in old and not old[0] and not s and e < old[1]:
+        if None not in old and not old[0] and not s and 0 < old[1] - e < 10:
             # PocketFM's list is not refreshed right after an unlock; the
             # unlock sheet, which set the wall, knows better.
             log(f"wall held at {config.ep_label(*old)} (the list still ends "
@@ -873,9 +886,98 @@ def midnight_after(ts):
     d = datetime.datetime.fromtimestamp(ts).date() + datetime.timedelta(days=1)
     return datetime.datetime.combine(d, datetime.time.min).timestamp()
 
+WRONG_SERIES = 0      # wrong series pages in a row
+TITLE_ALIASES = set()  # other spellings the app uses for the series title
+
+def _norm_title(t):
+    return re.sub(r"[\W_]+", " ", html.unescape(t or "")).strip().casefold()
+
+def wrong_series(xml):
+    """True if this is another series' page (e.g. the one farmed before was
+    still open and the link did not get through); the right one is then
+    being opened. A page without a readable title is not judged."""
+    global WRONG_SERIES
+    title = config.page_title(xml)
+    if not title:
+        return False
+    if _norm_title(title) in TITLE_ALIASES | {_norm_title(SERIES_TITLE)}:
+        WRONG_SERIES = 0
+        return False
+    if WRONG_SERIES >= 2:
+        # The link opened this page in a freshly started app: it is the right
+        # series, and only the saved title is spelled differently.
+        log(f"the series link opens {title!r}; taking it as {SERIES_TITLE!r}")
+        TITLE_ALIASES.add(_norm_title(title))
+        WRONG_SERIES = 0
+        return False
+    WRONG_SERIES += 1
+    log(f"wrong series on screen: {title!r}; opening {SERIES_TITLE!r}")
+    if WRONG_SERIES == 2:
+        adb("shell", "am", "force-stop", PKG)
+        time.sleep(2)
+    if recover_to_app(awake=True) == "ad":
+        WRONG_SERIES -= 1  # an ad swallowed the link; that proves nothing
+    set_state("NAVIGATING")
+    return True
+
+def restart_app():
+    CKPT["wedged_streak"] = CKPT.get("wedged_streak", 0) + 1
+    log("wedged; cold-restarting app")
+    adb("shell", "am", "force-stop", PKG)
+    time.sleep(3)
+    recover_to_app()
+    set_state("NAVIGATING")
+    # Quota dry: hand off to the playback keeper
+    if CKPT["wedged_streak"] >= 6 and time.time() - LAST_UNLOCK_TAP > 1800:
+        log("repeated wedged restarts without offers; exiting for playback keeper")
+        raise SystemExit(0)
+
+def back_to_edge(xml):
+    """Locked episodes in sight but no ad button: it sits right above the
+    first locked one. Wait for it if that spot is on screen (it can appear
+    after the rows), then move there in slow drags: a flick keeps gliding and
+    leaves the button hidden behind the page's header or out of sight.
+    Returns False if this page shows no locked episodes, i.e. the edge is
+    further down."""
+    if not node_bounds(xml, LOCKED_RE) or node_bounds(xml, CTA_RE):
+        return False
+    for _ in range(2):
+        if not node_bounds(xml, UNLOCKED_RE):
+            break
+        time.sleep(1)
+        xml = dump()
+        if node_bounds(xml, CTA_RE):
+            return True
+    log("past the last unlocked episode; scrolling back to the ad button")
+    turns, last = 0, "up"
+    for _ in range(30):
+        locked = node_bounds(xml, LOCKED_RE)
+        way = "up" if locked else "down"
+        turns += way != last
+        last = way
+        if turns >= 4:  # went over the spot both ways: it is not there
+            log("no ad button at the last unlocked episode")
+            restart_app()
+            return True
+        if not locked:
+            swipe(540, 1400, 540, 1100, 1200)
+        elif node_bounds(xml, UNLOCKED_RE):
+            swipe(540, 1000, 540, 1300, 1200)
+        else:
+            swipe(540, 750, 540, 1600, 1500)
+        time.sleep(0.7)
+        xml = dump()
+        if node_bounds(xml, CTA_RE):
+            return True
+    log("too far down; reopening the series page")
+    recover_to_app(awake=True)
+    return True
+
 def hunt_series(xml):
     """NAVIGATING: find the CTA on the series page (scroll / season jumps).
     Returns False to signal 'mini-player blocking, retry shortly'."""
+    if wrong_series(xml):
+        return None
     # Over-jump guard: two signals that we're past the wall —
     #  a) the app's own "unlocks when you complete season XX" text, or
     #  b) every visible episode label beyond the recorded wall episode
@@ -911,6 +1013,9 @@ def hunt_series(xml):
         # the app via launcher instead of deep-linking forever.
         if oj >= 3:
             CKPT["overjump_streak"] = 0
+            if wall[0] == 0:  # the place on record is out of date
+                log(f"forgetting {wall_str}; looking for the ad button afresh")
+                CKPT["wall_season"] = CKPT["wall_ep"] = None
             log("over-jump loop; forcing full app cold-start via launcher")
             adb("shell", "am", "force-stop", PKG)
             time.sleep(3)
@@ -965,6 +1070,8 @@ def hunt_series(xml):
         # the pointer reaches the wall; don't sleep past it)
         n = node_bounds(xml, CTA_RE)
         if n:
+            if wrong_series(xml):
+                return None
             if time.time() - LAST_UNLOCK_TAP < 90:
                 log("cta present but cooling down; waiting")
                 time.sleep(15)
@@ -982,6 +1089,8 @@ def hunt_series(xml):
     # CTA visible right now (page idle, no media session)
     n = node_bounds(xml, CTA_RE)
     if n:
+        if wrong_series(xml):
+            return None
         if time.time() - LAST_UNLOCK_TAP < 90:
             log("cta present but cooling down; waiting")
             time.sleep(15)
@@ -991,6 +1100,8 @@ def hunt_series(xml):
         learn_wall_episode(xml, n)
         tap(*n)
         time.sleep(6)
+        return None
+    if back_to_edge(xml):
         return None
     # Fast path to the unlock edge. While the episode list is scrolling the
     # series page floats a transient button ("Last unlocked", or "Last played"
@@ -1015,6 +1126,8 @@ def hunt_series(xml):
     xml_fp = dump()
     n = node_bounds(xml_fp, CTA_RE)
     if n:
+        if wrong_series(xml_fp):
+            return None
         if time.time() - LAST_UNLOCK_TAP < 90:
             log("cta (fast-path) cooling down; waiting")
             time.sleep(15)
@@ -1024,6 +1137,8 @@ def hunt_series(xml):
         learn_wall_episode(xml_fp, n)
         tap(*n)
         time.sleep(6)
+        return None
+    if back_to_edge(xml_fp):
         return None
     xml = xml_fp  # list may have moved (e.g. to "last played"); keep hunt fresh
     # Hunt: cumulative forward swipes (wall can be many rows down)
@@ -1053,6 +1168,8 @@ def hunt_series(xml):
         xml_last = dump()
         n2 = node_bounds(xml_last, CTA_RE)
         if n2:
+            if wrong_series(xml_last):
+                return None
             if time.time() - LAST_UNLOCK_TAP < 90:
                 log("cta (scroll) cooling down; waiting")
                 time.sleep(15)
@@ -1062,6 +1179,8 @@ def hunt_series(xml):
             learn_wall_episode(xml_last, n2)
             tap(*n2)
             time.sleep(6)
+            return None
+        if back_to_edge(xml_last):
             return None
         if node_bounds(xml_last, LOAD_MORE_RE):
             break  # end of the loaded rows; more swipes change nothing
@@ -1082,6 +1201,8 @@ def hunt_series(xml):
             xml2 = dump()
             n2 = node_bounds(xml2, CTA_RE)
             if n2:
+                if wrong_series(xml2):
+                    return None
                 if time.time() - LAST_UNLOCK_TAP < 90:
                     log("cta (climb) cooling down; waiting")
                     time.sleep(15)
@@ -1120,11 +1241,15 @@ def hunt_series(xml):
                 break
         n2 = node_bounds(xml_last, CTA_RE)
         if n2:
+            if wrong_series(xml_last):
+                return None
             log("cta found after season jump")
             on_chain_tap()
             learn_wall_episode(xml_last, n2)
             tap(*n2)
             time.sleep(6)
+        else:
+            back_to_edge(xml_last)
         return None
     if advancing:
         return None
@@ -1133,16 +1258,7 @@ def hunt_series(xml):
         log("mini-player present; scrolling further")
         return False
     # Wedged: nothing actionable at all — cold restart, deep-link back
-    CKPT["wedged_streak"] = CKPT.get("wedged_streak", 0) + 1
-    log("wedged; cold-restarting app")
-    adb("shell", "am", "force-stop", PKG)
-    time.sleep(3)
-    recover_to_app()
-    set_state("NAVIGATING")
-    # Quota dry: hand off to the playback keeper
-    if CKPT["wedged_streak"] >= 6 and time.time() - LAST_UNLOCK_TAP > 1800:
-        log("repeated wedged restarts without offers; exiting for playback keeper")
-        raise SystemExit(0)
+    restart_app()
     return None
 
 # ---------------------------------------------------------------- main loop
@@ -1272,7 +1388,8 @@ while True:
             time.sleep(2)
             xml2 = dump()
             n2 = node_bounds(xml2, CTA_RE)
-            if n2 and time.time() - LAST_UNLOCK_TAP >= 90:
+            if n2 and time.time() - LAST_UNLOCK_TAP >= 90 \
+                    and not wrong_series(xml2):
                 log("cta after leaving player")
                 on_chain_tap()
                 tap(*n2)

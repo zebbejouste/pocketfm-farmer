@@ -163,17 +163,11 @@ def _guess_title(xml):
     shows it to the user for confirmation, so a wrong guess is recoverable."""
     if not xml:
         return ""
-    # The page's own header first: the title sits beside its Back button
-    # (further down there can be the author, reviews, ...)
-    back = re.search(r'content-desc="Back"[^>]*bounds="\[\d+,(\d+)\]\[\d+,(\d+)\]"', xml)
-    if back:
-        y1, y2 = map(int, back.groups())
-        # What comes after the button in the dump belongs to the same bar. Page
-        # text scrolled underneath it (writer, narrator) comes before.
-        for part in (xml[back.end():], xml):
-            for text, _cx, cy in _ui_texts(part):
-                if y1 <= cy <= y2 and _title_ok(text):
-                    return text.strip()
+    # The page's own header first (further down there can be the author,
+    # reviews, ...)
+    title = config.page_title(xml)
+    if _title_ok(title):
+        return title
     if not re.search(r'text="(Episodes|Season \d+|[^"]*\bEPISODES)"', xml):
         return ""  # not a series page, e.g. an ad
     dims = re.search(r'bounds="\[0,0\]\[(\d+),(\d+)\]"', xml)
