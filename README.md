@@ -145,18 +145,42 @@ Both are **off** until you turn them on. Most people don't need them.
 
 ### Faster control (uiautomator2)
 
-uiautomator2 is a free, open-source tool for controlling an Android phone from a computer. With its script on the phone, the program taps and reads the screen faster. The script is one file of about 4 MB, not an app, and it doesn't need root. It is copied only when you install it.
+Works on every phone, and doesn't need root. uiautomator2 is a free, open-source tool for controlling an Android phone from a computer. With its script on the phone, the program reads and taps the screen much faster. The script is one file of about 4 MB, not an app, so no icon appears. It is copied to the phone only when you install it.
 
-Without the script, farming still works: the program uses the slower normal control.
+**What it turns on**
 
-- **Windows:** press **Install uiautomator2 script**, read what it does and press **Yes**. That also ticks **Faster control**. **Remove uiautomator2 from phone** deletes the script again. A button is gray when there is nothing for it to do.
-- **Linux and Mac:**
+| Feature | With Faster control | Without it |
+|---|---|---|
+| **Reading the screen and tapping** | A screen read takes a fraction of a second, and taps go straight to the phone. | Each screen read takes several seconds. |
+| **Closing ads** | Also looks for close buttons inside an ad's web page. | Only finds the close buttons the phone itself can see. |
+| **The "Last unlocked" shortcut** | Used on phones of every screen size. | Used only on phones with a 1080-pixel-wide screen. On others, the farmer scrolls instead. |
+
+If the script stops working while farming, the program switches to the slower normal control and tries the script again every 10 minutes.
+
+**Turn it on**
+
+- **In the app window** (Windows, Mac and Ubuntu): press **Install uiautomator2 script ...** under **Options**, or tick **Faster control**. A message explains what gets installed. Press **Yes** to copy the script to the phone, and **Faster control** is ticked once it works. The note beside the buttons says what's on the phone, and a button is gray when there is nothing for it to do.
+- **Command line:**
 
   ```bash
   pip install uiautomator2 websocket-client
   python3 farmer.py options --install-uiautomator2   # copies the script, switches it on
-  python3 farmer.py options --remove-uiautomator2    # undo
   ```
+
+  The app downloads already include uiautomator2. Only the command-line version needs the `pip install`.
+
+To check it later, press **Check health**, or run `python3 farmer.py doctor`. It shows **faster control (uiautomator2): on**, or a warning that the script isn't on the phone and the slower normal control is being used.
+
+**If something goes wrong**
+
+- **"Farming is running":** install or remove the script only while farming is stopped. Press **Stop** first.
+- **The install fails:** check that the phone is connected and unlocked, then try again. Farming still works with the slower normal control.
+- **The note says "installed, but Faster control is off":** the script is on the phone but not used. Tick **Faster control** to use it, or remove it.
+
+**Turn it off**
+
+- **Stop using it:** untick **Faster control**, or run `python3 farmer.py options --uiautomator2 off`. The script stays on the phone, unused.
+- **Remove it from the phone:** press **Remove uiautomator2 from phone**, or run `python3 farmer.py options --remove-uiautomator2`. This stops the script, deletes it, and also removes uiautomator2's keyboard app if another tool installed it. Faster control is switched off too.
 
 ### Use root
 
