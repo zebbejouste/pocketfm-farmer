@@ -58,5 +58,6 @@ The workflow also fires automatically on any `v*` git tag.
 - For **public** distribution, check Google's Android SDK license terms for
   redistributing unmodified platform-tools; the build script always fetches
   them fresh from Google rather than committing binaries.
-- Linux/mac users don't need any of this — they run the CLI directly
+- Linux/mac users don't need any of this — `PocketFMFarmer.sh` opens the
+  window straight from the source, and the CLI runs directly
   (README.md / START-HERE.md).

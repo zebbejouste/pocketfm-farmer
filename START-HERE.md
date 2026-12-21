@@ -7,6 +7,9 @@ check that it appears before moving on — if not, stop and re-read that step.
 **This guide is for Mac and Linux computers. Commands are written as
 `python3 farmer.py ...` — type them exactly like that.**
 
+> **On Ubuntu with a desktop,** there is an easier way with a window: see
+> [Ubuntu: get started](README.md#ubuntu-get-started).
+
 > **Windows users: skip this guide.** There's a no-install version for
 > Windows — see the note at the bottom.
 

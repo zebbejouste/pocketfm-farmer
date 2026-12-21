@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gui.py — tkinter frontend for PocketFMFarmer (the Windows exe uses this).
+"""gui.py — tkinter frontend for PocketFMFarmer (Windows exe and Linux).
 
 The GUI *is* the supervisor: Start spawns the adwatch worker; when it exits
 cleanly (offers dry) a keeper playback window runs, then farming resumes —
@@ -18,7 +18,7 @@ import sys
 import threading
 import time
 import tkinter as tk
-from tkinter import messagebox, simpledialog, ttk
+from tkinter import font as tkfont, messagebox, simpledialog, ttk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -32,6 +32,12 @@ KEEPER_WINDOW = int(os.environ.get("KEEPER_WINDOW", "2700"))
 CACHE_DIR = os.path.join(config.DATA_DIR, ".cache")
 LOGS_DIR = os.path.join(config.DATA_DIR, "logs")
 STATE_PATH = os.path.join(config.DATA_DIR, "state.json")
+
+
+def ui_font(size, weight="normal"):
+    """The system's normal font in another size. Linux does not take
+    "TkDefaultFont" as a family name, so its real family is looked up."""
+    return (tkfont.nametofont("TkDefaultFont").actual("family"), size, weight)
 
 
 # ------------------------------------------------------------------ adb helpers
@@ -282,8 +288,8 @@ class Tooltip:
 
 GUIDE_INTRO = (
     "The program controls the phone through adb, Google's own tool for "
-    "controlling an Android phone from a computer. It is built into this "
-    "program. You only have to allow it on the phone, once.")
+    "controlling an Android phone from a computer. It is already set "
+    "up here. You only have to allow it on the phone, once.")
 
 # "# " starts a heading; the other lines are shown as they are
 GUIDE_USB = """\
@@ -383,6 +389,10 @@ class App:
     def __init__(self, root):
         self.root = root
         root.title("PocketFM Farmer")
+        if sys.platform.startswith("linux"):
+            ttk.Style(root).theme_use("clam")  # Tk's default there is dated
+            for name in ("TkDefaultFont", "TkTextFont", "TkFixedFont"):
+                tkfont.nametofont(name).configure(size=9)  # as on Windows
         root.geometry("880x760")
         root.minsize(720, 640)
 
@@ -396,6 +406,10 @@ class App:
         self._tail_offsets = {}
 
         self._build_ui()
+        # Linux fonts can be wider and taller than those on Windows
+        root.update_idletasks()
+        root.geometry("%dx%d" % (max(880, root.winfo_reqwidth()),
+                                 max(760, root.winfo_reqheight())))
         enable_edit_menu(root)
         self._load_config_into_ui()
         root.after(150, self._drain)
@@ -424,7 +438,7 @@ class App:
         self.var_chains = tk.StringVar(value="chains: 0")
         self.var_unlock = tk.StringVar(value="last unlock: —")
         lb = ttk.Label(bar, textvariable=self.var_state,
-                       font=("TkDefaultFont", 12, "bold"))
+                       font=ui_font(12, "bold"))
         lb.pack(side="left")
         Tooltip(lb, "What the farmer is doing.\n\n"
                 "STOPPED: not farming.\n"
@@ -454,7 +468,7 @@ class App:
             cell.pack(side="left", padx=10)
             for lb in (ttk.Label(cell, textvariable=var),
                        ttk.Label(cell, text=caption, foreground="#777",
-                                 font=("TkDefaultFont", 8))):
+                                 font=ui_font(8))):
                 lb.pack(anchor="w")
                 Tooltip(lb, about)
 
@@ -554,7 +568,7 @@ class App:
         # log + buttons
         f_log = ttk.LabelFrame(self.root, text="Activity")
         f_log.pack(fill="both", expand=True, **pad)
-        self.txt = tk.Text(f_log, height=14, state="disabled", wrap="none")
+        self.txt = tk.Text(f_log, height=8, state="disabled", wrap="none")
         sb = ttk.Scrollbar(f_log, command=self.txt.yview)
         self.txt.configure(yscrollcommand=sb.set)
         sb.pack(side="right", fill="y")
@@ -840,7 +854,7 @@ class App:
             anchor="w", padx=12, pady=(10, 4))
         self.var_guide = tk.StringVar(value="Looking for the phone ...")
         self.lb_guide = ttk.Label(win, textvariable=self.var_guide,
-                                  font=("TkDefaultFont", 10, "bold"),
+                                  font=ui_font(10, "bold"),
                                   wraplength=620)
         self.lb_guide.pack(anchor="w", padx=12, pady=(2, 6))
 
@@ -868,7 +882,7 @@ class App:
         box = tk.Text(parent, wrap="word", relief="flat", padx=10, pady=4,
                       font="TkDefaultFont", spacing3=2, height=1,
                       background="#fafafa")
-        box.tag_configure("head", font=("TkDefaultFont", 10, "bold"),
+        box.tag_configure("head", font=ui_font(10, "bold"),
                           spacing1=4)
         for line in text.splitlines():
             head = line.startswith("# ")
@@ -908,7 +922,7 @@ class App:
                    command=self._btn_guide_wifi).pack(side="left")
         self.var_guide_note = tk.StringVar(value="")
         ttk.Label(page, textvariable=self.var_guide_note, wraplength=600,
-                  font=("TkDefaultFont", 9, "bold")).pack(anchor="w", padx=10,
+                  font=ui_font(9, "bold")).pack(anchor="w", padx=10,
                                                           pady=(6, 0))
         ttk.Label(page, text=GUIDE_WIFI_NOTE, wraplength=600,
                   foreground="#666").pack(anchor="w", padx=10, pady=(4, 6))
@@ -967,6 +981,11 @@ class App:
             out = ""
         if "successfully paired" in out.lower():
             self.q.put(("guide_note", "Paired. Now do step 3."))
+        elif "unknown command" in out.lower():
+            self.q.put(("guide_note",
+                        "The adb on this computer is too old for "
+                        "pairing. Connect once by USB and use "
+                        "the other Wi-Fi way instead."))
         else:
             self.q.put(("guide_note",
                         "Pairing did not work. Leave the box with the code "
@@ -1473,7 +1492,9 @@ class App:
             config.FROZEN and os.path.exists(
                 os.path.join(getattr(sys, "_MEIPASS", ""), "adb", "adb.exe")))
         self._event("[ok  ] adb available" if adb_ok
-                    else "[FAIL] adb not found (reinstall the app)")
+                    else "[FAIL] adb not found (%s)" % (
+                        "reinstall the app" if os.name == "nt" else
+                        "on Ubuntu: sudo apt install adb"))
         devs = config.adb_devices()
         usable = [s for s, st in devs.items() if st == "device"]
         self._event("[ok  ] phone reachable: %s" % ", ".join(usable)

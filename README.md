@@ -6,7 +6,7 @@ Plug in your phone, pick a series and press Start. The program taps through the 
 
 ![The PocketFM Farmer window](docs/screenshot.png)
 
-**[⬇ Download for Windows](../../releases/latest)** · [Windows guide](WINDOWS.md) · [Linux and Mac guide](START-HERE.md) · [Build it yourself](BUILDING.md)
+**[⬇ Download for Windows](../../releases/latest)** · [Windows guide](WINDOWS.md) · [Ubuntu guide](#ubuntu-get-started) · [Linux and Mac without the window](START-HERE.md) · [Build it yourself](BUILDING.md)
 
 > [!WARNING]
 > This is an unofficial project with no connection to PocketFM. Automating ad views may break PocketFM's terms of service, and your account could be limited or banned. Use it at your own risk, and only on your own phone and account.
@@ -16,7 +16,8 @@ Plug in your phone, pick a series and press Start. The program taps through the 
 - [What you need](#what-you-need)
 - [Set up your phone](#set-up-your-phone)
 - [Windows: get started](#windows-get-started)
-- [Linux and Mac: get started](#linux-and-mac-get-started)
+- [Ubuntu: get started](#ubuntu-get-started)
+- [Linux and Mac without the window](#linux-and-mac-without-the-window)
 - [While it's running](#while-its-running)
 - [Optional features](#optional-features)
 - [Troubleshooting](#troubleshooting)
@@ -54,7 +55,21 @@ You don't need to install Python or anything else.
 
 There's a more detailed walkthrough in the [Windows guide](WINDOWS.md).
 
-## Linux and Mac: get started
+## Ubuntu: get started
+
+You get the same window as on Windows. Download this project, open a terminal in its folder, and run:
+
+```bash
+bash PocketFMFarmer.sh
+```
+
+The first start installs what's missing (`python3-tk`, `python3-venv` and `adb`; it may ask for your password), downloads the parts for Faster control into the folder, and adds **PocketFM Farmer** to your applications menu. After that, open it from the menu.
+
+From here on it works like the Windows version: see step 1 and steps 3 to 5 of the [Windows guide](WINDOWS.md). Settings, progress and logs stay in the project folder. If you move the folder, run the command above once more to update the menu icon.
+
+Debian works the same way. If you've set up the background service below, stop it before you use the window: only one of them can control the phone.
+
+## Linux and Mac without the window
 
 You need Python 3.9 or newer and `adb`:
 
@@ -90,7 +105,7 @@ Check on it with `python3 farmer.py status`, and stop it with `python3 farmer.py
 - **Keep the computer awake.** On Windows, leave the program window open too.
 - **The daily limit is normal.** PocketFM caps ads per day. The program notices, plays your series instead, and starts again after the limit resets.
 
-The top of the Windows app shows what's going on:
+The top of the window shows what's going on:
 
 | It says | It means |
 |---|---|
@@ -161,7 +176,7 @@ No. It waits for the limit to reset.
 
 1. Press **Stop**. If you used Faster control, press **Remove uiautomator2 from phone**.
 2. **Windows:** delete `PocketFMFarmer.exe` and the folder `PocketFMFarmer-data` next to it.
-   **Linux:** run `python3 farmer.py uninstall-service`, then delete the project folder.
+   **Linux:** run `bash PocketFMFarmer.sh --remove`, and `python3 farmer.py uninstall-service` if you set up the service. Then delete the project folder.
 3. On the phone, undo what **Connect** changed: turn off **Stay awake** in Developer options, and set your usual **Screen timeout** in Display settings.
 4. Turn off **USB debugging**, and turn your screen lock back on.
 
