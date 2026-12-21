@@ -1,11 +1,7 @@
-**What's new in 1.2**
+**What's new in 1.3**
 
-- **Paste a link to add a series.** It works on every phone: in the PocketFM app use **Share → Copy link**, or copy the series' address from pocketfm.com. Reading the phone's list stays available for rooted phones.
-- **The version is shown** in the window title, in **Check health** and in the logs. On a Mac it no longer says 0.0.0.
-- **Faster control comes back by itself.** If it stops working while farming, it's tried again every 10 minutes.
-- **The log stays small.** At 5 MB a new one starts, and the last three are kept.
-- **Both options explain themselves.** Rest the mouse on **Faster control** or **Use root** to see everything it turns on. The README and the guides describe both in full.
-- **MIT license.**
+- **Start faster at the blue banner.** Before you press Start, open your series in the PocketFM app and scroll to the blue **"Unlock … episodes"** banner below your last unlocked episode. The farmer taps it right away instead of scrolling to find it, which could take a long time when many episodes are unlocked. The window shows this tip above **Start farming**.
+- **An ad that's already playing is left to finish.** Before, the farmer could cancel an ad you had started yourself. A stuck ad is still given up on after 4 minutes.
 
 | Your computer | Download |
 |---|---|
