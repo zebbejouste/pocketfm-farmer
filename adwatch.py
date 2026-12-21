@@ -833,6 +833,12 @@ def learn_wall_episode(xml, cta_node):
     if eps:
         s, e, _ = max(eps, key=lambda t: t[2])  # closest above the banner
         old = (CKPT.get("wall_season"), CKPT.get("wall_ep"))
+        if None not in old and not old[0] and not s and e < old[1]:
+            # PocketFM's list is not refreshed right after an unlock; the
+            # unlock sheet, which set the wall, knows better.
+            log(f"wall held at {config.ep_label(*old)} (the list still ends "
+                f"at {config.ep_label(s, e)})")
+            return
         if None not in old and bool(old[0]) == bool(s) and (s, e) > old:
             CKPT["unlocked_at"] = time.time()
         CKPT["wall_season"], CKPT["wall_ep"] = s, e

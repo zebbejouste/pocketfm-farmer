@@ -48,6 +48,10 @@ def _dump(serial, tag="gui-ui"):
     remote = "/sdcard/%s.xml" % tag
     local = os.path.join(CACHE_DIR, "%s.xml" % tag)
     try:
+        # a dump that fails must not leave the previous screen to be read
+        _adb(serial, "shell", "rm", "-f", remote, timeout=15)
+        if os.path.exists(local):
+            os.remove(local)
         _adb(serial, "shell", "uiautomator", "dump", remote, timeout=45)
         _adb(serial, "pull", remote, local, timeout=30)
         with open(local, encoding="utf-8", errors="ignore") as f:
@@ -189,9 +193,14 @@ def guess_title(xml):
     back = re.search(r'content-desc="Back"[^>]*bounds="\[\d+,(\d+)\]\[\d+,(\d+)\]"', xml)
     if back:
         y1, y2 = map(int, back.groups())
-        for text, _cx, cy in _ui_texts(xml):
-            if y1 <= cy <= y2 and _title_ok(text):
-                return text.strip()
+        # What comes after the button in the dump belongs to the same bar. Page
+        # text scrolled underneath it (writer, narrator) comes before.
+        for part in (xml[back.end():], xml):
+            for text, _cx, cy in _ui_texts(part):
+                if y1 <= cy <= y2 and _title_ok(text):
+                    return text.strip()
+    if not re.search(r'text="(Episodes|Season \d+|[^"]*\bEPISODES)"', xml):
+        return ""  # not a series page, e.g. an ad
     dims = re.search(r'bounds="\[0,0\]\[(\d+),(\d+)\]"', xml)
     sh_ = int(dims.group(2)) if dims else 2340
     cands = sorted((cy, text.strip()) for text, _cx, cy in _ui_texts(xml)
@@ -1276,6 +1285,12 @@ class App:
         self._use_show(sid)
 
     def _use_show(self, show_hash):
+        if self.sup_thread and self.sup_thread.is_alive():
+            # the running farmer would go on with the previous series
+            messagebox.showwarning("Farming is running",
+                                   "Press Stop first, then switch series.",
+                                   parent=self.root)
+            return
         self._thread(lambda: self._open_and_confirm(show_hash))
 
     def _open_and_confirm(self, show_hash):
@@ -1288,16 +1303,28 @@ class App:
         self._log("opening the series page on the phone to read its "
                   "title ...")
         open_deeplink(serial, config.deeplink_for(show_hash))
-        xml = _dump(serial, "series-title")
-        guess = guess_title(xml)
-        # a series set up before keeps its title; e.g. an ad hides the page
-        guess = dict(config.saved_shows(cfg)).get(show_hash) or guess
+        # a series set up before keeps its title
+        titles = dict(config.saved_shows(cfg))
+        guess = titles.get(show_hash) or ""
+        others = {t for h, t in titles.items() if h != show_hash}
+        for attempt in range(4):
+            if guess:
+                break
+            if attempt:
+                time.sleep(2)
+            guess = guess_title(_dump(serial, "series-title"))
+            if guess in others:  # still showing the previous series
+                guess = ""
         self.q.put(("confirm_series", serial, show_hash, guess))
 
     def _ask_confirm_series(self, serial, show_hash, guess):
-        prompt = ("The phone shows this title:\n\n   %s\n\nIs this the "
-                  "series to farm? Correct it if needed."
-                  % (guess or "(could not read a title)"))
+        if guess:
+            prompt = ("The series is:\n\n   %s\n\nIs this the series to "
+                      "farm? Correct it if needed." % guess)
+        else:
+            prompt = ("The title could not be read from the phone.\n\nIf an "
+                      "ad is open there, close it, press Cancel and try "
+                      "again.\nOr type the title exactly as PocketFM shows it.")
         title = simpledialog.askstring("Confirm series", prompt,
                                        initialvalue=guess or "",
                                        parent=self.root)

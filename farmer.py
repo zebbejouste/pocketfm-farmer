@@ -58,6 +58,10 @@ def _dump(serial, tag="farmer-ui"):
     os.makedirs(CACHE, exist_ok=True)
     remote = f"/sdcard/{tag}.xml"
     local = os.path.join(CACHE, f"{tag}.xml")
+    # a dump that fails must not leave the previous screen to be read
+    _adb(serial, "shell", "rm", "-f", remote, timeout=15)
+    if os.path.exists(local):
+        os.remove(local)
     _adb(serial, "shell", "uiautomator", "dump", remote, timeout=45)
     _adb(serial, "pull", remote, local, timeout=30)
     try:
@@ -165,9 +169,14 @@ def _guess_title(xml):
     back = re.search(r'content-desc="Back"[^>]*bounds="\[\d+,(\d+)\]\[\d+,(\d+)\]"', xml)
     if back:
         y1, y2 = map(int, back.groups())
-        for text, _cx, cy in _ui_texts(xml):
-            if y1 <= cy <= y2 and _title_ok(text):
-                return text.strip()
+        # What comes after the button in the dump belongs to the same bar. Page
+        # text scrolled underneath it (writer, narrator) comes before.
+        for part in (xml[back.end():], xml):
+            for text, _cx, cy in _ui_texts(part):
+                if y1 <= cy <= y2 and _title_ok(text):
+                    return text.strip()
+    if not re.search(r'text="(Episodes|Season \d+|[^"]*\bEPISODES)"', xml):
+        return ""  # not a series page, e.g. an ad
     dims = re.search(r'bounds="\[0,0\]\[(\d+),(\d+)\]"', xml)
     sh_ = int(dims.group(2)) if dims else 2340
     cands = sorted((cy, text.strip()) for text, _cx, cy in _ui_texts(xml)
@@ -216,10 +225,11 @@ def _confirm_title(serial, show_hash):
     or type the real one. -> title or None (cancelled)."""
     say("opening the series page on the phone to read its title ...")
     _open_deeplink(serial, config.deeplink_for(show_hash))
-    guess = _guess_title(_dump(serial, "series-title"))
-    saved = config.load()["series"]
-    if saved.get("show_hash") == show_hash and saved.get("title"):
-        guess = saved["title"]  # already set up; e.g. an ad hides the page
+    titles = dict(config.saved_shows(config.load()))
+    guess = titles.get(show_hash) or \
+        _guess_title(_dump(serial, "series-title"))
+    if guess in {t for h, t in titles.items() if h != show_hash}:
+        guess = ""  # still showing the previous series
     say(f"  title on the phone looks like: {guess!r}" if guess
         else "  could not read a title off the screen")
     try:
