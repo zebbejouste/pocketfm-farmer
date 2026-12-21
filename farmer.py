@@ -303,7 +303,8 @@ def _choose_from_cache(cfg, serial):
 
 def _choose_by_url(cfg, serial):
     try:
-        raw = input("show URL or hash (from the app's Share, or pocketfm.com): ").strip()
+        raw = input("series link (the app's Share → Copy link, or its "
+                    "address on pocketfm.com): ").strip()
     except EOFError:
         return False
     h = config.hash_from_url(raw)
@@ -414,14 +415,15 @@ def cmd_series(a):
     say(f"phone: {serial}")
     say()
     say("pick the PocketFM series to farm:")
-    say("  [1] list the shows cached on the phone")
-    say("  [2] paste a show URL or hash (PocketFM app → Share → Copy link)")
-    say("  [3] search a series by name on the phone")
+    say("  [1] paste the series' link (PocketFM app → Share → Copy link, or "
+        "its address on pocketfm.com)")
+    say("  [2] list the shows cached on the phone (rooted phones only)")
+    say("  [3] search a series by name on the phone (rooted phones only)")
     try:
         choice = input("choice [1-3, default 1]: ").strip() or "1"
     except EOFError:
         choice = "1"
-    ok = {"1": _choose_from_cache, "2": _choose_by_url,
+    ok = {"1": _choose_by_url, "2": _choose_from_cache,
           "3": _choose_by_search}.get(choice)
     if not ok:
         say("not a valid choice")

@@ -506,29 +506,34 @@ class App:
         # 2 — series
         f_series = ttk.LabelFrame(self.root, text="2 · Series to farm")
         f_series.pack(fill="x", **pad)
+        # The main way: paste the series' link
         row3 = ttk.Frame(f_series)
-        row3.pack(fill="x", padx=6, pady=4)
-        self.show_cb = ttk.Combobox(row3, width=44, state="readonly")
+        row3.pack(fill="x", padx=6, pady=(4, 0))
+        ttk.Label(row3, text="Series link:", width=13).pack(side="left")
+        self.url_entry = ttk.Entry(row3, width=47)
+        self.url_entry.pack(side="left")
+        ttk.Button(row3, text="Use link",
+                   command=self._btn_use_url).pack(side="left", padx=6)
+        ttk.Label(f_series,
+                  text=("Get it in the PocketFM app (series page → Share → "
+                        "Copy link), or copy the series' address from "
+                        "pocketfm.com.")
+                  ).pack(anchor="w", padx=(86, 8), pady=(2, 6))
+        # Series added before, and the phone list for rooted phones
+        row4 = ttk.Frame(f_series)
+        row4.pack(fill="x", padx=6, pady=(0, 6))
+        ttk.Label(row4, text="Added before:", width=13).pack(side="left")
+        self.show_cb = ttk.Combobox(row4, width=44, state="readonly")
         self.show_cb.pack(side="left")
         Tooltip(self.show_cb, "Every series you have added, newest first. To "
                 "switch, pick one and press 'Use selected'.")
-        ttk.Button(row3, text="Read phone list",
-                   command=self._btn_read_shows).pack(side="left", padx=6)
-        ttk.Button(row3, text="Use selected",
-                   command=self._btn_use_show).pack(side="left", padx=2)
-        row4 = ttk.Frame(f_series)
-        row4.pack(fill="x", padx=6, pady=(0, 6))
-        ttk.Label(row4, text="or paste link:").pack(side="left")
-        self.url_entry = ttk.Entry(row4, width=44)
-        self.url_entry.pack(side="left", padx=6)
-        ttk.Button(row4, text="Use link / hash",
-                   command=self._btn_use_url).pack(side="left", padx=2)
-        ttk.Label(f_series,
-                  text=("In the PocketFM app: series page → Share → Copy link "
-                        "→ paste above. Series you add stay in the list.\n"
-                        "'Read phone list' adds the series you have opened "
-                        "in the app (needs root).")
-                  ).pack(anchor="w", padx=8, pady=(0, 6))
+        ttk.Button(row4, text="Use selected",
+                   command=self._btn_use_show).pack(side="left", padx=6)
+        b = ttk.Button(row4, text="Read phone list",
+                       command=self._btn_read_shows)
+        b.pack(side="left")
+        Tooltip(b, "Rooted phones only, with 'Use root' on: adds the series "
+                "you have opened in the PocketFM app to the list.")
 
         # 3 — farm
         f_run = ttk.LabelFrame(self.root, text="3 · Farm")
@@ -1322,8 +1327,9 @@ class App:
         sid = config.hash_from_url(raw)
         if not sid:
             self.q.put(("err", "Bad link / hash",
-                        "Paste the link from PocketFM (series page → Share "
-                        "→ Copy link) or the show hash itself."))
+                        "Paste the series' link: in the PocketFM app, series "
+                        "page → Share → Copy link, or its address on "
+                        "pocketfm.com."))
             return
         self._use_show(sid)
 

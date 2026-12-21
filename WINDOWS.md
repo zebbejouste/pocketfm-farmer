@@ -67,9 +67,10 @@ whether the computer sees the phone, and has a **Not working?** page.
 
 Under **2 · Series to farm**:
 
-- **From a link (works on every phone):** in the PocketFM app open the
-  series → **Share → Copy link** → paste it into the box → **Use link /
-  hash**.
+- **From a link (the usual way, works on every phone):** copy the series'
+  link, paste it into **Series link** and press **Use link**. To get the
+  link, open the series in the PocketFM app and tap **Share → Copy link**,
+  or open it on pocketfm.com in your browser and copy the address.
 - **From the phone list (rooted phones only):** tick **Use root** under
   **Options**, open your series once in the PocketFM app, then press **Read
   phone list**, pick your series from the dropdown, press **Use selected**.

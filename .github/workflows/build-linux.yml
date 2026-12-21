@@ -55,6 +55,6 @@ jobs:
           PocketFMFarmer/PocketFMFarmer &
           for i in $(seq 30); do
             sleep 1
-            if xwininfo -root -tree | grep '"PocketFM Farmer"'; then exit 0; fi
+            if xwininfo -root -tree | grep '"PocketFM Farmer [0-9]'; then exit 0; fi
           done
           exit 1

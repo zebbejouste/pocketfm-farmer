@@ -435,12 +435,15 @@ def show_hash_valid(h):
 
 
 def hash_from_url(url):
-    """Accept a full pocketfm.com/show/<hash> URL or a bare hash."""
-    m = re.search(r"pocketfm\.com/show/([0-9a-f]{16,64})", url or "", re.I)
+    """The show's hash from a link (the app's Share → Copy link, or the
+    address of the series' page on pocketfm.com), or from a bare hash."""
+    text = (url or "").strip()
+    m = re.search(r"pocketfm\.com/show/([^?#\s]*)", text, re.I)
     if m:
-        return m.group(1)
-    url = (url or "").strip()
-    return url if show_hash_valid(url) else None
+        ids = re.findall(r"(?<![0-9a-z])[0-9a-f]{16,64}(?![0-9a-z])",
+                         m.group(1).lower())
+        return ids[-1] if ids else None
+    return text.lower() if show_hash_valid(text.lower()) else None
 
 
 def adb_devices():

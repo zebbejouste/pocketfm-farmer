@@ -145,9 +145,10 @@ You need to open a terminal **inside that folder**:
 ## Step 6 — Choose the series to farm
 
 1. In the same terminal, type `python3 farmer.py series` and press Enter
-2. In the PocketFM app, open your series and tap **Share → Copy link**, and
-   get that link onto your computer (for example, email it to yourself). Then
-   choose **2** and paste it. The other two choices only work on rooted phones
+2. Get the series' link onto your computer: open the series on pocketfm.com
+   in your browser and copy the address, or in the PocketFM app tap **Share →
+   Copy link** and send it to yourself (for example, by email). Then press
+   Enter to choose **1** and paste it. The other two choices only work on rooted phones
    with the root option on (`python3 farmer.py options --root on`)
 3. The program will show you the title it found — **check that it's the right
    series** and confirm (you can also type the exact title if it got it wrong)

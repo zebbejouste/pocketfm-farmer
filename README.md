@@ -52,7 +52,7 @@ You don't need to install Python or anything else.
 
 1. **Download** `PocketFMFarmer.exe` from the [latest release](../../releases/latest) and double-click it. If Windows says "Windows protected your PC", click **More info → Run anyway**. The warning appears because the program isn't signed.
 2. **Connect the phone.** Plug it in, tap **Allow** on the phone when it asks about USB debugging, then press **Connect** in the program.
-3. **Choose a series.** In the PocketFM app, open the series and tap **Share → Copy link**. Paste the link into the program, press **Use link / hash**, and check that the title it shows is right.
+3. **Choose a series.** Copy its link: in the PocketFM app, open the series and tap **Share → Copy link**, or open the series on [pocketfm.com](https://pocketfm.com) and copy the address from your browser. Paste it into **Series link**, press **Use link**, and check that the title it shows is right.
 4. **Press Start farming.**
 
 There's a more detailed walkthrough in the [Windows guide](WINDOWS.md).
@@ -106,7 +106,7 @@ Download this project, open a terminal in its folder, and run:
 
 ```bash
 python3 farmer.py connect    # pair with the phone (tap Allow on it)
-python3 farmer.py series     # choose 2, then paste the series' share link
+python3 farmer.py series     # press Enter, then paste the series' link
 python3 farmer.py run        # start farming; Ctrl+C stops it
 ```
 
@@ -175,7 +175,7 @@ Start with **Check health** on Windows, or `python3 farmer.py doctor`. It checks
 |---|---|
 | The phone isn't found | Tap **Allow** on the phone, try another cable or USB port, then press **Refresh**. |
 | Wi-Fi won't connect | Windows: press **How to connect ...** and open the **Wi-Fi** tab. Linux and Mac: connect by USB once and run `adb tcpip 5555`, or on Android 11 and newer turn on **Wireless debugging** and pair with `adb pair`. |
-| **Read phone list** doesn't work | It needs a rooted phone with **Use root** on. Use the share link instead. |
+| **Read phone list** doesn't work | It needs a rooted phone with **Use root** on. Paste the series' link instead. |
 | Nothing happens after Start | Wake and unlock the phone, then press **Connect** again. |
 | It opens the wrong page or keeps restarting | Choose the series again. The title must match the PocketFM app exactly. |
 | "Another instance holds the lock" | The program is already running. Close the other copy, or run `python3 farmer.py stop`. |
