@@ -306,26 +306,30 @@ Leave the cable in while farming. It also keeps the phone charged.
 """
 
 GUIDE_WIFI_CABLE = """\
-# With the cable, once (easiest)
+There are two ways. Pick one; you don't need both.
+
+# Way 1: with the cable, once (easiest)
 1. Connect the phone by USB first (see the USB cable tab).
 2. Put the phone and the computer on the same Wi-Fi.
 3. Press the button below. If the phone asks, tap Allow.
 4. When it says it is connected, unplug the cable.
-This lasts until the phone restarts. Then do it again.
+Next time: nothing to do, until the phone restarts. Then do this again.
 """
 
 GUIDE_WIFI_PAIR = """\
-# Without a cable (Android 11 or newer)
+# Way 2: without a cable (Android 11 or newer)
 1. On the phone, open Settings → Developer options → Wireless debugging. \
 Turn it on, then tap its name to open it.
-2. Tap "Pair device with pairing code". Leave that box open, type what it \
-shows here, and press Pair. You do this only once.
+2. First time only: tap "Pair device with pairing code". Leave that box \
+open, type the address and code it shows here, and press Pair.
 """
 
 GUIDE_WIFI_CONNECT = """\
-3. Close that box. The Wireless debugging screen shows another "IP address \
-& Port", with a different number after the colon. Type that one here and \
-press Connect. It changes each time you turn Wireless debugging on.
+3. Close that box. The Wireless debugging screen itself shows an \
+"IP address & Port", with a different number after the colon than in step 2. \
+Type that one here and press Connect.
+Next time: skip step 2. Do step 3 again if the number has changed, such as \
+after the phone restarts.
 """
 
 GUIDE_WIFI_NOTE = (
