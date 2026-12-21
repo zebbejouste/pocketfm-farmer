@@ -40,7 +40,8 @@ dist/PocketFMFarmer --worker >/dev/null 2>&1
 echo "[4/4] The .tar.gz ..."
 FOLDER=build/pack/PocketFMFarmer
 mkdir -p "$FOLDER" && mv dist/PocketFMFarmer "$FOLDER/" &&
-    cat > "$FOLDER/Read me.txt" <<'EOF' &&
+    VERSION=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' version.py) &&
+    { echo "PocketFM Farmer $VERSION"; echo; cat <<'EOF'; } > "$FOLDER/Read me.txt" &&
 FIRST TIME
 Put this folder where you want to keep it, such as your home folder. Open it
 and double-click "PocketFMFarmer". If nothing happens, right-click in the
