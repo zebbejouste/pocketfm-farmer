@@ -2,8 +2,7 @@ name: Build Mac app
 
 on:
   workflow_dispatch:
-  push:
-    tags: ['v*']
+  workflow_call:   # from release.yml
 
 jobs:
   build:

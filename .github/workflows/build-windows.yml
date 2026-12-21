@@ -2,8 +2,7 @@ name: Build Windows exe
 
 on:
   workflow_dispatch:
-  push:
-    tags: ['v*']
+  workflow_call:   # from release.yml
 
 jobs:
   build:
@@ -29,6 +28,12 @@ jobs:
 
       - name: Build exe
         run: python -m PyInstaller --noconfirm --clean PocketFMFarmer.spec
+
+      - name: Check that the exe starts
+        shell: pwsh
+        run: |
+          $p = Start-Process dist/PocketFMFarmer.exe --worker -Wait -PassThru
+          if ($p.ExitCode -ne 2) { throw "exit code $($p.ExitCode)" }
 
       - name: Upload exe
         uses: actions/upload-artifact@v4

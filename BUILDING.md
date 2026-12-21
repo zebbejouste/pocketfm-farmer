@@ -19,12 +19,11 @@ build a Windows exe **on Windows**, so pick one of these routes:
    **Run workflow** (branch: main).
 4. When it finishes (~3–5 minutes), open the run → **Artifacts** →
    download `PocketFMFarmer-windows` → unzip → inside is `PocketFMFarmer.exe`.
-5. To publish it: open the repo's **Releases** → **Draft a new release**,
-   create a tag such as `v1.0`, attach `PocketFMFarmer.exe` and press
-   **Publish release**. The download links in the guides point to the latest
-   release.
 
-The workflow also fires automatically on any `v*` git tag.
+**To publish a release,** push a tag such as `v1.0`. The workflow **Release**
+then builds the Windows, Mac and Ubuntu versions, checks that they start, and
+publishes them with the text in `.github/release-notes.md`. The download links
+in the guides point to the latest release.
 
 ## Route B — Build on any Windows computer
 

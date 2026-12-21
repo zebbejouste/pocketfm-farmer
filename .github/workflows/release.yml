@@ -1,0 +1,59 @@
+name: Release
+
+# A tag such as v1.0 builds every version and publishes them together.
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  windows:
+    uses: ./.github/workflows/build-windows.yml
+
+  mac:
+    uses: ./.github/workflows/build-mac.yml
+
+  release:
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pack the Ubuntu version
+        run: |
+          mkdir files
+          git archive --prefix=PocketFMFarmer/ -o files/PocketFMFarmer-ubuntu.tar.gz HEAD -- . \
+            ':!.github' ':!.gitignore' ':!.gitattributes' ':!BUILDING.md' ':!PocketFMFarmer.spec' ':!*.command' ':!*.bat'
+
+      - name: Check that the Ubuntu version opens
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb python3-tk python3-venv adb android-sdk-platform-tools-common
+          tar xzf files/PocketFMFarmer-ubuntu.tar.gz -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/PocketFMFarmer"
+          xvfb-run -a bash ./PocketFMFarmer.sh </dev/null &
+          for i in $(seq 90); do
+            sleep 2
+            if pgrep -f 'python pocketfm_farmer.py' >/dev/null; then
+              sleep 5
+              pgrep -f 'python pocketfm_farmer.py' && exit 0
+              break
+            fi
+          done
+          cat logs/window.log
+          exit 1
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l files
+          [ "$(ls files | wc -l)" = 4 ]
+          gh release create "$GITHUB_REF_NAME" files/* --verify-tag \
+            --title "PocketFM Farmer ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md

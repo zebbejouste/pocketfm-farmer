@@ -6,7 +6,7 @@ Plug in your phone, pick a series and press Start. The program taps through the 
 
 ![The PocketFM Farmer window](docs/screenshot.png)
 
-**[⬇ Download for Windows](../../releases/latest)** · [Windows guide](WINDOWS.md) · [Ubuntu guide](#ubuntu-get-started) · [Mac guide](#mac-get-started) · [Linux and Mac without the window](START-HERE.md) · [Build it yourself](BUILDING.md)
+**[⬇ Download for Windows, Mac or Ubuntu](../../releases/latest)** · [Windows guide](WINDOWS.md) · [Ubuntu guide](#ubuntu-get-started) · [Mac guide](#mac-get-started) · [Linux and Mac without the window](START-HERE.md) · [Build it yourself](BUILDING.md)
 
 > [!WARNING]
 > This is an unofficial project with no connection to PocketFM. Automating ad views may break PocketFM's terms of service, and your account could be limited or banned. Use it at your own risk, and only on your own phone and account.
@@ -58,15 +58,17 @@ There's a more detailed walkthrough in the [Windows guide](WINDOWS.md).
 
 ## Ubuntu: get started
 
-You get the same window as on Windows. Download this project, open a terminal in its folder, and run:
+You get the same window as on Windows. Download `PocketFMFarmer-ubuntu.tar.gz` from the [latest release](../../releases/latest), open a terminal in the folder it's in, and run:
 
 ```bash
+tar xzf PocketFMFarmer-ubuntu.tar.gz
+cd PocketFMFarmer
 bash PocketFMFarmer.sh
 ```
 
 The first start installs what's missing (`python3-tk`, `python3-venv` and `adb`; it may ask for your password), downloads the parts for Faster control into the folder, and adds **PocketFM Farmer** to your applications menu. After that, open it from the menu.
 
-From here on it works like the Windows version: see step 1 and steps 3 to 5 of the [Windows guide](WINDOWS.md). Settings, progress and logs stay in the project folder. If you move the folder, run the command above once more to update the menu icon.
+From here on it works like the Windows version: see step 1 and steps 3 to 5 of the [Windows guide](WINDOWS.md). Settings, progress and logs stay in the project folder. If you move the folder, run the last command once more to update the menu icon.
 
 Debian works the same way. If you've set up the background service below, stop it before you use the window: only one of them can control the phone.
 
@@ -74,15 +76,17 @@ Debian works the same way. If you've set up the background service below, stop i
 
 You get the same window here too. It has only been tried on one Mac so far, so please report problems.
 
-1. Download this project and put its folder in your home folder. In Downloads or on the Desktop, macOS asks for extra permission.
-2. Open **Terminal**, type `bash ` with a space after it, drag `PocketFMFarmer.command` from the folder into the Terminal window, and press Enter. (If you double-click that file, macOS blocks it because it was downloaded.)
-3. If Python is missing, it's installed with Homebrew if you have that. Otherwise its download page opens: install it, then repeat step 2.
+1. **Download** the `.dmg` for your Mac from the [latest release](../../releases/latest): `arm64` for an Apple chip (M1 or newer), `x86_64` for Intel. The Apple menu → **About This Mac** tells you which one you have.
+2. Open it and drag the **PocketFM Farmer** folder onto **Applications**.
+3. Open the app in that folder. macOS blocks it the first time, because it isn't signed: open **System Settings → Privacy & Security**, scroll down and press **Open Anyway**.
 
-The first start also downloads `adb` and the parts for Faster control into the folder, and makes **PocketFM Farmer.app** there. From then on, double-click that app. Keep it in the folder; you can drag it to the Dock.
+You don't need Python or anything else. Settings, progress and logs stay in the same folder, in `PocketFMFarmer-data`.
 
-**Rather have a normal app?** Run `bash build-mac.command` the same way. It makes a `.dmg` in the `dist` folder: open it and drag the **PocketFM Farmer** folder onto Applications, then open the app in that folder. It needs no Python, and keeps its settings, progress and logs in the same folder, in `PocketFMFarmer-data`. To update, replace only the app inside the folder. Replacing the whole folder would delete your settings and progress. On the Mac that built it, it just opens. On another Mac, macOS blocks it the first time: open **System Settings → Privacy & Security**, scroll down and press **Open Anyway**.
+**To update,** quit the app and replace only the app inside the folder. Replacing the whole folder would delete your settings and progress.
 
 After that it works like the Windows version: see step 1 and steps 3 to 5 of the [Windows guide](WINDOWS.md). While the window is open, the Mac doesn't go to sleep by itself. Closing the lid still puts it to sleep.
+
+**Rather run it from the source?** Download this project, put its folder in your home folder, open **Terminal**, and run `bash ` followed by the path of `PocketFMFarmer.command` (you can drag the file into the window). It sets up what's missing inside that folder and makes an app there. `build-mac.command` makes a `.dmg` the same way.
 
 ## Linux and Mac without the window
 
@@ -192,7 +196,7 @@ No. It waits for the limit to reset.
 1. Press **Stop**. If you used Faster control, press **Remove uiautomator2 from phone**.
 2. **Windows:** delete `PocketFMFarmer.exe` and the folder `PocketFMFarmer-data` next to it.
    **Linux:** run `bash PocketFMFarmer.sh --remove`, and `python3 farmer.py uninstall-service` if you set up the service. Then delete the project folder.
-   **Mac:** delete the project folder. If you installed the app from the `.dmg`, also delete its **PocketFM Farmer** folder from Applications.
+   **Mac:** delete the **PocketFM Farmer** folder from Applications, or the project folder if you ran it from the source.
 3. On the phone, undo what **Connect** changed: turn off **Stay awake** in Developer options, and set your usual **Screen timeout** in Display settings.
 4. Turn off **USB debugging**, and turn your screen lock back on.
 
