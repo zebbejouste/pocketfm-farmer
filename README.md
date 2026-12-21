@@ -160,12 +160,37 @@ Without the script, farming still works: the program uses the slower normal cont
 
 ### Use root
 
-For **rooted phones only**. It lets the program read PocketFM's saved episode list, so it can list your series for you and find your last unlocked episode more reliably. It only reads, and never changes anything in PocketFM.
+For **rooted phones only**, for example phones rooted with Magisk. Most people don't need it: farming works without root, and pasting a series' link works on every phone.
 
-- **Windows:** tick **Use root**, then allow the request on your phone.
-- **Linux and Mac:** `python3 farmer.py options --root on`
+PocketFM keeps the episode lists it has loaded in its own private folder on the phone, and only root can open that folder. With **Use root** on, the program reads those lists. It copies them to the computer's memory, keeps only the episode lists, and saves just what it worked out. It only reads, and never changes anything in PocketFM.
 
-If farming is already running, stop and start it after changing an option.
+**What it turns on**
+
+| Feature | With root | Without root |
+|---|---|---|
+| **Read phone list** | Adds every series you have opened in the PocketFM app to the list, so you can pick one instead of pasting its link. | Doesn't work. Paste the series' link instead. |
+| **Choosing a series** | Finds right away where your unlocked episodes end. | The farmer finds it on screen during the first unlock. |
+| **While farming** | Checks again every 15 minutes where your unlocked episodes end, so it looks for the next episode in the right place. | The farmer keeps track on screen. |
+| **Command line** | `farmer.py series` choices **2** (list the shows on the phone) and **3** (search by name) work. | Only choice **1**, pasting a link. |
+
+**Turn it on**
+
+- **In the app window** (Windows, Mac and Ubuntu): tick **Use root** under **Options**. The program asks the phone for root. When the phone's root app (such as Magisk) asks, allow **Shell**. A message then says whether root works and lists what it turns on.
+- **Command line:** `python3 farmer.py options --root on`. The first time it's used, allow **Shell** on the phone.
+
+To check it later, press **Check health**, or run `python3 farmer.py doctor`. It shows **root: on and working**, or a warning if the phone refused.
+
+**If something goes wrong**
+
+- **"No root access":** the phone didn't allow it. Make sure the phone is rooted, then in its root app allow **Shell** (`com.android.shell`) and tick **Use root** again. Until then, the farmer works without root.
+- **Read phone list finds nothing:** PocketFM only saves a series' list once you open it. Open the series in the PocketFM app, then press **Read phone list** again.
+- **The last unlocked episode looks wrong or out of date:** the saved list only knows what the app last loaded, and the log warns when it's more than a day old. Open the series' episode list in the PocketFM app and scroll to your last unlocked episode once. An out-of-date list never moves the farmer's record of your last unlocked episode backwards.
+
+**Turn it off**
+
+Untick **Use root**, or run `python3 farmer.py options --root off`. Nothing in PocketFM needs undoing. If you like, you can also take root away from **Shell** in your root app.
+
+If farming is already running, press **Stop**, then **Start**, after changing an option.
 
 ## Troubleshooting
 
