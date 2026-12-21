@@ -2,8 +2,8 @@
 """devui.py — fast device UI primitives shared by adwatch.py / keeper.py.
 
 1. U2 fast path (uiautomator2/openatx): ~0.2 s dumps, precise taps, SET_TEXT
-   input that cannot garble. Falls back silently to plain adb when u2 or the
-   on-device agent is unavailable.
+   input that cannot garble. Used only when options.uiautomator2 is on in
+   config.json; falls back to plain adb when it is off or unavailable.
 
 2. CDP bridge into the app's webviews (works on devices that expose
    webview_devtools_remote_<pid> sockets for the app). Lets us see and click
@@ -25,11 +25,6 @@ sys_path = os.path.dirname(os.path.abspath(__file__))
 if sys_path not in os.sys.path:
     os.sys.path.insert(0, sys_path)
 import config
-
-try:
-    import uiautomator2 as _u2
-except ImportError:
-    _u2 = None
 
 try:
     import websocket  # websocket-client
@@ -69,19 +64,40 @@ def _sh(*args, timeout=30, serial=None):
 
 
 class U2:
-    """Lazy uiautomator2 wrapper; .ok False → caller falls back to adb path."""
+    """uiautomator2 wrapper; .ok False → caller falls back to adb path.
+    .status says why, for the log."""
 
     def __init__(self, serial=None):
         self.serial = serial or resolve_serial()
         self.d = None
         self.ok = False
-        if _u2 is not None and self.serial:
-            try:
-                self.d = _u2.connect(self.serial)
-                self.d.info  # probe
-                self.ok = True
-            except Exception:
-                self.ok = False
+        if not config.option(_CFG, "uiautomator2"):
+            self.status = "off"
+            return
+        if not self.serial:
+            self.status = "unavailable (no phone)"
+            return
+        try:
+            import uiautomator2
+            self.d = uiautomator2.connect(self.serial)
+            self.d.info  # probe
+            self.ok = True
+            self.status = "on"
+        except ImportError as e:
+            self.status = f"unavailable (not installed: {e})"
+        except Exception as e:
+            self._fail()
+            self.status = f"unavailable ({e!r})"
+
+    def _fail(self):
+        """Give up on u2 for this run. Its phone helper must be stopped too:
+        while it runs, the plain `uiautomator dump` fallback cannot."""
+        self.ok = False
+        self.status = "stopped after an error"
+        try:
+            self.d.stop_uiautomator()
+        except Exception:
+            pass
 
     def dump(self):
         if not self.ok:
@@ -89,7 +105,7 @@ class U2:
         try:
             return self.d.dump_hierarchy()
         except Exception:
-            self.ok = False
+            self._fail()
             return ""
 
     def click(self, x, y):
@@ -99,7 +115,7 @@ class U2:
             self.d.click(x, y)
             return True
         except Exception:
-            self.ok = False
+            self._fail()
             return False
 
     def set_text(self, selector, text, timeout=8):
@@ -115,7 +131,7 @@ class U2:
                 el.send_keys(text)
                 return True
         except Exception:
-            self.ok = False
+            self._fail()
         return False
 
     def exists(self, selector, timeout=3):
@@ -124,7 +140,7 @@ class U2:
         try:
             return self.d(**selector).exists(timeout=timeout)
         except Exception:
-            self.ok = False
+            self._fail()
             return False
 
 
@@ -255,13 +271,13 @@ def close_webview_overlays(self):
     cdp = self
     n = 0
     for _ in range(3):
-        v = cdp.close_text_x()
+        v = close_text_x(cdp)
         if not v:
             break
         n += 1
         time.sleep(1)
     for _ in range(2):
-        v = cdp.close_class_based()
+        v = close_class_based(cdp)
         if not v:
             break
         n += 1
@@ -278,7 +294,7 @@ def open_series(series_url):
 
 if __name__ == "__main__":
     u = U2()
-    print("u2:", "ok" if u.ok else "unavailable")
+    print("u2:", u.status)
     x = u.dump()
     print("dump bytes:", len(x), "| CTA in dump:", "Unlock" in x)
     print("webview pages:", len(CDP().pages()))

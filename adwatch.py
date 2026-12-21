@@ -937,6 +937,8 @@ def hunt_series(xml):
 # ---------------------------------------------------------------- main loop
 
 log("=== watcher started (state machine v2) ===")
+log(f"faster control (uiautomator2): {U2.status}; "
+    f"root: {'on' if config.option(CFG, 'root') else 'off'}")
 log(f"resumed checkpoint: {CKPT}")
 set_state(CKPT["state"])
 LAST_PROGRESS = 0.0

@@ -25,7 +25,7 @@ The workflow also fires automatically on any `v*` git tag.
 1. Install Python from https://www.python.org/downloads/ — **tick "Add
    python.exe to PATH"** in the installer.
 2. Double-click **`build-windows.bat`** in this folder.
-   It installs PyInstaller, downloads Google's Android platform-tools
+   It installs PyInstaller and uiautomator2, downloads Google's Android platform-tools
    (fresh, unmodified — only `adb.exe` + its DLLs are bundled), builds, and
    prints the path: `dist\PocketFMFarmer.exe`.
 3. Rerun the script any time you change the code.
@@ -46,9 +46,9 @@ The workflow also fires automatically on any `v*` git tag.
 - The exe is **not code-signed**, so Windows SmartScreen shows "Windows
   protected your PC" on first run (More info → Run anyway). WINDOWS.md
   tells users this. A paid code-signing certificate removes the warning.
-- `uiautomator2`/`websocket-client` are deliberately **not** bundled — the
-  tool falls back to plain adb, which is bundled. (On Linux/mac the pip
-  extras still speed things up; see README.md.)
+- `uiautomator2`/`websocket-client` **are** bundled (installed from
+  `requirements.txt` at build time) so the "Faster control" option works.
+  It is off until the user ticks it; otherwise the exe uses plain adb.
 - For **public** distribution, check Google's Android SDK license terms for
   redistributing unmodified platform-tools; the build script always fetches
   them fresh from Google rather than committing binaries.

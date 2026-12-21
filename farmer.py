@@ -6,7 +6,8 @@ Typical flow on a fresh machine:
     python3 farmer.py series           # pick the series to farm
     python3 farmer.py run              # farm in this terminal (Ctrl-C stops)
 
-Other commands: status, stop, doctor, install-service, uninstall-service.
+Other commands: options, status, stop, doctor, install-service,
+uninstall-service.
 
 No credentials are needed or stored: the tool drives the phone's own,
 already signed-in PocketFM app over ADB. The phone must have USB debugging
@@ -227,7 +228,7 @@ def _save_series(cfg, serial, show_hash, title):
     cfg["series"]["show_hash"] = show_hash
     cfg["series"]["deeplink"] = ""  # derived from show_hash by config.py
     say("reading the unlock frontier from the phone's cache (this can take a "
-        "minute; root makes it faster) ...")
+        "minute) ...")
     wall = _set_wall(serial, show_hash)
     cfg["series"]["wall_season"] = wall[0] if wall else None
     cfg["series"]["wall_ep"] = wall[1] if wall else None
@@ -249,11 +250,11 @@ def _save_series(cfg, serial, show_hash, title):
 def _choose_from_cache(cfg, serial):
     out = os.path.join(CACHE, "shows.json")
     os.makedirs(CACHE, exist_ok=True)
-    say("reading the shows cached on the phone (root preferred) ...")
+    say("reading the shows cached on the phone (needs root) ...")
     shows = _cache_shows(serial, out)
     if shows is None:
-        say("could not read the phone's PocketFM cache. Root (su) makes the "
-            "pull reliable; without it the scan needs adbd running as root.")
+        say("could not read the phone's PocketFM cache. This needs a rooted "
+            "phone and:  python3 farmer.py options --root on")
         return False
     if not shows:
         say("no shows cached on the phone yet — open one in the PocketFM app "
@@ -614,21 +615,20 @@ def cmd_doctor(a):
                  f"screen_off_timeout={v or '?'} ms (want >= 600000)")
         except (OSError, subprocess.SubprocessError):
             line(None, "could not read screen settings")
-        try:
-            r = _adb(serial, "shell", "su", "-c", "id", timeout=15)
-            line(r.returncode == 0,
-                 "root (su) available — cache scans will be reliable"
-                 if r.returncode == 0 else
-                 "no root: edge scans need adbd running as root, or skip --tar "
-                 "scans (the watcher still works, it just learns the wall "
-                 "from the UI)")
-        except (OSError, subprocess.SubprocessError):
-            pass
-    try:
-        import uiautomator2  # noqa: F401
-        line(True, "uiautomator2 installed (fast taps/dumps)")
-    except ImportError:
-        line(None, "uiautomator2 not installed (optional; plain adb works)")
+        if not config.option(cfg, "root"):
+            line(True, "root option: off")
+        else:
+            ok = _root_granted(serial)
+            line(ok or None, "root option: on and working" if ok else
+                 "root option: on, but the phone did not allow su (the "
+                 "watcher still works, it learns the wall from the UI)")
+    if not config.option(cfg, "uiautomator2"):
+        line(True, "uiautomator2 option: off")
+    else:
+        ok = config.uiautomator2_available()
+        line(ok or None, "uiautomator2 option: on" if ok else
+             "uiautomator2 option: on, but not installed; using plain adb "
+             "(pip install uiautomator2)")
     line(bool(s["title"] and s["show_hash"]),
          f"series configured: {s['title']!r}" if s["title"] else
          "series NOT configured (run: python3 farmer.py series)")
@@ -636,6 +636,40 @@ def cmd_doctor(a):
     line(not busy, "; ".join(busy) if busy else "no other farmer instance running")
     say()
     say("doctor done")
+
+
+def _root_granted(serial):
+    try:
+        # the first time, the phone's root app shows a prompt
+        r = _adb(serial, "shell", "su", "-c", "id", timeout=40)
+        return "uid=0" in (r.stdout or "")
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def cmd_options(a):
+    for name in ("uiautomator2", "root"):
+        want = getattr(a, name)
+        if want:
+            config.set_option(name, want == "on")
+    if a.remove_uiautomator2:
+        if other_instances():
+            sys.exit("the farmer is running; stop it first: "
+                     "python3 farmer.py stop")
+        config.set_option("uiautomator2", False)
+        serial = config.pick_serial(config.load())
+        if not serial:
+            sys.exit("no phone reachable; connect it first")
+        if not config.remove_u2_helper(serial):
+            sys.exit("could not remove uiautomator2 from the phone")
+        say("uiautomator2 removed from the phone")
+    cfg = config.load()
+    for name in ("uiautomator2", "root"):
+        say(f"{name:13}: {'on' if config.option(cfg, name) else 'off'}")
+    if a.uiautomator2 == "on" and not config.uiautomator2_available():
+        say("note: uiautomator2 is not installed yet (pip install uiautomator2)")
+    if a.uiautomator2 or a.root:
+        say("a running farmer picks this up after a restart")
 
 
 def cmd_install_service(a):
@@ -725,6 +759,15 @@ def main():
 
     p = sub.add_parser("series", help="pick the series to farm (interactive)")
     p.set_defaults(func=cmd_series)
+
+    p = sub.add_parser("options", help="show or switch the optional features")
+    p.add_argument("--uiautomator2", choices=("on", "off"),
+                   help="faster taps and screen reads")
+    p.add_argument("--root", choices=("on", "off"),
+                   help="read PocketFM's cached episode list with su")
+    p.add_argument("--remove-uiautomator2", action="store_true",
+                   help="switch it off and delete its helper from the phone")
+    p.set_defaults(func=cmd_options)
 
     p = sub.add_parser("run", help="farm in this terminal (Ctrl-C to stop)")
     p.set_defaults(func=cmd_run)

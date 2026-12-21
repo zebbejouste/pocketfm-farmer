@@ -9,12 +9,20 @@
 # config.json / state.json / logs live in %LOCALAPPDATA%\PocketFMFarmer on
 # the user's machine, not in the exe.
 
+from PyInstaller.utils.hooks import collect_data_files, copy_metadata
+
 datas = [
     ('adb', 'adb'),          # bundled adb (+ AdbWinApi/AdbWinUsbApi DLLs)
     ('adwatch.py', '.'),     # worker scripts, run via --worker (runpy)
     ('keeper.py', '.'),
     ('edge_scan.py', '.'),
 ]
+
+# Optional "faster control" feature: needs its phone helper (u2.apk) too.
+# Fails the build when uiautomator2 is missing, rather than shipping an exe
+# whose switch cannot work.
+datas += collect_data_files('uiautomator2', includes=['assets/u2.apk'])
+datas += copy_metadata('uiautomator2')
 
 a = Analysis(
     ['pocketfm_farmer.py'],
@@ -26,6 +34,7 @@ a = Analysis(
     # it scan them; the stdlib modules only they use are named explicitly too.
     hiddenimports=['gui', 'config', 'devui',
                    'adwatch', 'keeper', 'edge_scan',
+                   'uiautomator2', 'websocket',
                    'logging.handlers', 'xml.etree.ElementTree',
                    'xml.parsers.expat',
                    'tkinter', 'tkinter.ttk', 'tkinter.messagebox',

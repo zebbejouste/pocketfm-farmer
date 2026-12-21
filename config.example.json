@@ -10,5 +10,9 @@
     "deeplink": "",
     "wall_season": null,
     "wall_ep": null
+  },
+  "options": {
+    "uiautomator2": false,
+    "root": false
   }
 }

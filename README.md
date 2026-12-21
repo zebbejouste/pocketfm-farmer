@@ -20,10 +20,13 @@ One phone = one farmer. Run a separate copy of this folder (and a separate
 - Python 3.9+
 - Optional but recommended:
   - **root** on the phone — the unlock-frontier scanner reads the app's cached
-    episode list, which needs `su` (or adbd running as root). Without root the
+    episode list, which needs `su` (or adbd running as root). Off by default;
+    turn it on with `python3 farmer.py options --root on`. Without root the
     farmer still works; it just learns the wall position from the UI instead.
   - `pip install uiautomator2 websocket-client` — much faster taps and screen
-    dumps. Everything degrades gracefully to plain adb without them.
+    dumps. Off by default; turn it on with
+    `python3 farmer.py options --uiautomator2 on`. Falls back to plain adb.
+    `options --remove-uiautomator2` deletes its helper from the phone.
 
 ## Setup
 
@@ -83,6 +86,7 @@ To have the service start before you log in: `loginctl enable-linger $USER`.
 |---|---|
 | `connect [serial \| ip:port]` | pair with the phone, check PocketFM, tune screen settings, save device |
 | `series` | interactive series selector (cache list / URL / search) |
+| `options [--uiautomator2 on\|off] [--root on\|off]` | show or switch the optional features (both off by default) |
 | `run` | farm in the foreground (supervisor loop, Ctrl-C stops) |
 | `status` | config, running processes, recent log lines |
 | `stop` | stop the supervisor, farmer and keeper |

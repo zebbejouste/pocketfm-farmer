@@ -37,12 +37,17 @@ boundary is older than --stale-hours (default 24), open the show's episode list 
 the app once and scroll to the frontier region (pages cache as you scroll), then
 re-pull and re-scan — that is the entire "UI interaction" this method needs.
 
-Requires only the Python standard library. Root (`su`) is preferred for the
-cache pull and is used read-only; a non-root fallback is attempted when adbd
-itself is root. The ExoPlayer DB is NOT needed (that records what was
+Requires only the Python standard library. Root (`su`) is used for the cache
+pull, read-only, when options.root is on in config.json or --root is given;
+otherwise the pull only works when adbd itself is root. The ExoPlayer DB is NOT needed (that records what was
 downloaded, not what is allowed).
 """
-import argparse, gzip, io, json, re, subprocess, sys, tarfile, time
+import argparse, gzip, io, json, os, re, subprocess, sys, tarfile, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import config
 
 PKG = 'com.radio.pocketfm'
 CACHE_PARENT = f'/data/data/{PKG}/cache'   # -C parent; the member is 'HttpCache'
@@ -62,14 +67,15 @@ def pick_serial():
     return devs[0]
 
 
-def adb_pull_tar(serial):
+def adb_pull_tar(serial, use_root):
     # binary pull MUST use exec-out: `adb shell` allocates a PTY and translates
     # LF->CRLF, corrupting the tar stream. A freshly started adb daemon can flake
     # the first exec-out (rc 0 but a truncated/garbage stream), so validate the
     # stream is really a tar and retry.
     base = ['adb'] + (['-s', serial] if serial else []) + ['exec-out']
-    cmds = (['su', '-c', f'tar cf - -C {CACHE_PARENT} HttpCache'],
-            [f'tar cf - -C {CACHE_PARENT} HttpCache'])  # fallback: adbd already root
+    cmds = [[f'tar cf - -C {CACHE_PARENT} HttpCache']]  # works if adbd is root
+    if use_root:
+        cmds.insert(0, ['su', '-c', f'tar cf - -C {CACHE_PARENT} HttpCache'])
     last_err = 'no attempt'
     for attempt in range(5):
         for cmd in cmds:
@@ -86,6 +92,9 @@ def adb_pull_tar(serial):
                         if r.stderr else
                         f'rc={r.returncode}, {len(r.stdout)} B, '
                         f'head={r.stdout[:60]!r}')
+            if not use_root and b'permission denied' in (r.stdout[:1024] + r.stderr).lower():
+                sys.exit("the phone does not allow reading PocketFM's cache "
+                         'without root (the root option is off)')
         time.sleep(3)
     sys.exit(f'cache pull failed after retries: {last_err}')
 
@@ -271,6 +280,8 @@ def main():
                     help='list the shows present in the cache, then exit')
     ap.add_argument('--list-json', help='write the show list as JSON here '
                     '(implies --list-shows)')
+    ap.add_argument('--root', action='store_true',
+                    help='read the cache with su, even if the root option is off')
     ap.add_argument('--stale-hours', type=float, default=24.0)
     a = ap.parse_args()
     if a.json and not a.show:
@@ -289,7 +300,8 @@ def main():
     else:
         serial = a.serial or pick_serial()
         print(f'pulling HttpCache from {serial} ...')
-        tar_bytes, mode = adb_pull_tar(serial)
+        tar_bytes, mode = adb_pull_tar(
+            serial, a.root or config.option(config.load(), 'root'))
         src = f'{serial} (via {mode})'
     print(f'cache: {len(tar_bytes) / 1e6:.1f} MB from {src}')
 

@@ -1,4 +1,5 @@
-# Optional — adwatch.py/devui.py fall back to plain adb without these.
+# Optional when running the scripts (plain adb works without these);
+# required to build the exe.
 # uiautomator2: fast screen dumps + taps; websocket-client: CDP webview bridge.
 uiautomator2>=3.0
 websocket-client>=1.6

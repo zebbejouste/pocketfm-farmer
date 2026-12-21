@@ -100,6 +100,15 @@ def _spawn(cmd):
     return subprocess.Popen(cmd, **kw)
 
 
+def root_granted(serial):
+    """Ask the phone for su. The first time, its root app shows a prompt."""
+    try:
+        r = _adb(serial, "shell", "su", "-c", "id", timeout=40)
+        return "uid=0" in (r.stdout or "")
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def cache_shows(serial, out_path, timeout=300):
     """-> list of show entries from the phone's PocketFM cache, or None."""
     cmd = config.python_cmd("edge_scan", "--list-json", out_path)
@@ -116,7 +125,7 @@ def cache_shows(serial, out_path, timeout=300):
         return None
 
 
-def set_wall(serial, show_hash):
+def set_wall(serial, show_hash, timeout=300):
     """(season, episode) of the last servable episode, or None."""
     out = os.path.join(CACHE_DIR, "wall.json")
     os.makedirs(CACHE_DIR, exist_ok=True)
@@ -190,8 +199,8 @@ class App:
     def __init__(self, root):
         self.root = root
         root.title("PocketFM Farmer")
-        root.geometry("800x660")
-        root.minsize(720, 560)
+        root.geometry("880x760")
+        root.minsize(720, 640)
 
         self.q = queue.Queue()
         self.stop = threading.Event()
@@ -271,7 +280,7 @@ class App:
                    command=self._btn_use_url).pack(side="left", padx=2)
         ttk.Label(f_series,
                   text=("Tip: open the series in the PocketFM app once, then "
-                        "'Read phone list' shows it (root preferred). Or in "
+                        "'Read phone list' shows it (needs root). Or in "
                         "the app: series page → Share → Copy link → paste above.")
                   ).pack(anchor="w", padx=8, pady=(0, 6))
 
@@ -289,6 +298,25 @@ class App:
         ttk.Label(row5, text="Leave this window open while farming. "
                   "PocketFM's daily ad cap is handled automatically."
                   ).pack(side="left", padx=12)
+
+        # optional features, both off by default
+        f_opt = ttk.LabelFrame(self.root, text="Options")
+        f_opt.pack(fill="x", **pad)
+        self.var_u2 = tk.BooleanVar(value=False)
+        self.var_root = tk.BooleanVar(value=False)
+        ttk.Checkbutton(
+            f_opt, variable=self.var_u2, command=self._toggle_u2,
+            text="Faster control (uiautomator2) — copies a small helper file "
+                 "to the phone").pack(anchor="w", padx=8, pady=(4, 0))
+        ttk.Checkbutton(
+            f_opt, variable=self.var_root, command=self._toggle_root,
+            text="Use root — rooted phones only; reads PocketFM's saved "
+                 "episode list").pack(anchor="w", padx=8, pady=(0, 6))
+
+        row7 = ttk.Frame(f_opt)
+        row7.pack(fill="x", padx=8, pady=(0, 6))
+        ttk.Button(row7, text="Remove uiautomator2 from phone",
+                   command=self._btn_remove_u2).pack(side="left")
 
         # log + buttons
         f_log = ttk.LabelFrame(self.root, text="Activity")
@@ -312,6 +340,8 @@ class App:
         if d["wifi"]:
             self.wifi_entry.delete(0, "end")
             self.wifi_entry.insert(0, d["wifi"])
+        self.var_u2.set(config.option(cfg, "uiautomator2"))
+        self.var_root.set(config.option(cfg, "root"))
         s = config.series(cfg)
         if s["title"]:
             self.var_series.set("series: " + s["title"])
@@ -526,6 +556,74 @@ class App:
                         "'adb tcpip 5555'\n"
                         "· Or just use USB — it works the same"))
 
+    # ---- options panel
+
+    def _toggle_u2(self):
+        on = self.var_u2.get()
+        if on and not config.uiautomator2_available():
+            self.var_u2.set(False)
+            messagebox.showwarning(
+                "uiautomator2 not available",
+                "uiautomator2 is not installed, so this option stays off.\n\n"
+                "Install it with:  py -m pip install uiautomator2",
+                parent=self.root)
+            return
+        config.set_option("uiautomator2", on)
+        self._event("faster control (uiautomator2): %s%s" % (
+            "on" if on else "off", self._restart_hint()))
+
+    def _btn_remove_u2(self):
+        if self.sup_thread and self.sup_thread.is_alive():
+            messagebox.showwarning("Farming is running",
+                                   "Press Stop first, then remove it.",
+                                   parent=self.root)
+            return
+        # switch it off too, or the next start would copy the helper back
+        self.var_u2.set(False)
+        config.set_option("uiautomator2", False)
+        self._thread(self._remove_u2_flow)
+
+    def _remove_u2_flow(self):
+        serial = config.pick_serial(config.load())
+        if not serial:
+            self.q.put(("err", "No phone",
+                        "Connect the phone first (step 1)."))
+        elif config.remove_u2_helper(serial):
+            self._log("uiautomator2 removed from the phone; faster control "
+                      "is off")
+        else:
+            self.q.put(("warn", "Could not remove it",
+                        "uiautomator2 may still be on the phone. Check the "
+                        "connection, then try again."))
+
+    def _toggle_root(self):
+        on = self.var_root.get()
+        config.set_option("root", on)
+        self._event("root: %s" % ("on" if on else "off"))
+        if on:
+            self._thread(self._check_root)
+
+    def _restart_hint(self):
+        running = self.sup_thread and self.sup_thread.is_alive()
+        return " — press Stop, then Start to apply it" if running else ""
+
+    def _check_root(self):
+        serial = config.pick_serial(config.load())
+        if not serial:
+            self._log("root will be checked once a phone is connected "
+                      "(Check health)")
+            return
+        self._log("asking the phone for root — if it shows a prompt, "
+                  "allow it ...")
+        if root_granted(serial):
+            self._log("root works")
+        else:
+            self.q.put(("warn", "No root access",
+                        "The phone did not give root access.\n\n"
+                        "· The phone must be rooted (e.g. with Magisk)\n"
+                        "· In its root app, allow 'Shell' (com.android.shell)"
+                        "\n\nFarming still works without root."))
+
     # ---- series panel
 
     def _btn_read_shows(self):
@@ -539,15 +637,15 @@ class App:
                         "Connect the phone first (step 1)."))
             return
         self._log("reading the shows cached on the phone "
-                  "(this can take a minute; root makes it reliable) ...")
+                  "(this can take a minute) ...")
         out = os.path.join(CACHE_DIR, "shows.json")
         os.makedirs(CACHE_DIR, exist_ok=True)
         shows = cache_shows(serial, out)
         if shows is None:
             self.q.put(("warn", "Cache not readable",
                         "Could not read the phone's PocketFM cache.\n\n"
-                        "Root (su) makes the pull reliable; without it the "
-                        "scan needs adbd running as root.\n\n"
+                        "This needs a rooted phone, with 'Use root' "
+                        "switched on under Options.\n\n"
                         "Alternative: use the series' Share → Copy link and "
                         "paste it below."))
             return
@@ -639,7 +737,7 @@ class App:
 
     def _save_series(self, serial, show_hash, title):
         self._log("reading the unlock frontier from the phone's cache "
-                  "(this can take a minute; root makes it faster) ...")
+                  "(this can take a minute) ...")
         wall = set_wall(serial, show_hash)
         cfg = config.load()
         old = cfg["series"].get("show_hash") or ""
@@ -779,14 +877,20 @@ class App:
                             "[WARN] screen may sleep (run Connect again)")
             except (OSError, ValueError, subprocess.SubprocessError):
                 pass
-            try:
-                r = _adb(serial, "shell", "su", "-c", "id", timeout=15)
-                self._event("[ok  ] root (su) available — cache scans will "
-                            "be reliable" if "uid=0" in (r.stdout or "")
-                            else "[WARN] no root — cache scans may be "
-                                 "unreliable (everything else works)")
-            except (OSError, subprocess.SubprocessError):
-                pass
+            if not config.option(cfg, "root"):
+                self._event("[ok  ] root: off")
+            elif root_granted(serial):
+                self._event("[ok  ] root: on and working")
+            else:
+                self._event("[WARN] root: on, but the phone did not allow it "
+                            "(farming still works)")
+        if not config.option(cfg, "uiautomator2"):
+            self._event("[ok  ] faster control (uiautomator2): off")
+        elif config.uiautomator2_available():
+            self._event("[ok  ] faster control (uiautomator2): on")
+        else:
+            self._event("[WARN] uiautomator2: on, but not installed — using "
+                        "plain adb")
         s = config.series(cfg)
         self._event("[ok  ] series configured: %s" % s["title"]
                     if s["title"] and s["show_hash"] else

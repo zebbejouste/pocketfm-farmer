@@ -19,9 +19,14 @@ config.json layout:
     "deeplink":    "",   # optional override; derived from show_hash when empty
     "wall_season": null, # last unlocked season (set by the series selector /
     "wall_ep":     null  # edge scanner; null until known)
+  },
+  "options": {             # both off unless the user turns them on
+    "uiautomator2": false, # faster taps / screen reads through a phone helper
+    "root":         false  # read PocketFM's episode cache with su (read-only)
   }
 }
 """
+import importlib.util
 import json
 import os
 import re
@@ -60,6 +65,7 @@ _DEFAULTS = {
     "device": {"serial": "", "wifi": "", "auto": True},
     "series": {"title": "", "show_hash": "", "deeplink": "",
                "wall_season": None, "wall_ep": None},
+    "options": {"uiautomator2": False, "root": False},
 }
 
 
@@ -106,6 +112,51 @@ def device(cfg):
     d["serial"] = os.environ.get("ADB_SERIAL") or d.get("serial") or ""
     d["wifi"] = os.environ.get("ADB_WIFI") or d.get("wifi") or ""
     return d
+
+
+def option(cfg, name):
+    """True only when an optional feature is switched on in config.json."""
+    return cfg["options"].get(name) is True
+
+
+def set_option(name, on):
+    if name not in _DEFAULTS["options"]:
+        raise KeyError(name)
+    cfg = load()
+    cfg["options"][name] = bool(on)
+    save(cfg)
+
+
+def uiautomator2_available():
+    """Is the optional package installed (or bundled in this exe)?"""
+    try:
+        return importlib.util.find_spec("uiautomator2") is not None
+    except (ImportError, ValueError):
+        return False
+
+
+def remove_u2_helper(serial):
+    """Undo everything uiautomator2 leaves on the phone: stop its helper,
+    delete the helper file, and uninstall its keyboard app if present (this
+    tool never installs that one). True when nothing is left."""
+    def sh(*args):
+        r = subprocess.run(["adb", "-s", serial, "shell", *args],
+                           capture_output=True, text=True, errors="ignore",
+                           timeout=30)
+        return (r.stdout or "") + (r.stderr or "")
+
+    app = "com.github.uiautomator2"
+    try:
+        # [e]: keeps pkill from matching its own command line
+        sh("pkill", "-f", "'" + app + ".Consol[e]'")
+        sh("rm", "-f", "/data/local/tmp/u2.apk", "/data/local/tmp/u2.jar")
+        if "package:" + app in sh("pm", "list", "packages", app).split():
+            sh("pm", "uninstall", app)
+        left = sh("ls /data/local/tmp/u2.* 2>/dev/null; "
+                  "pm list packages " + app + "; echo checked").split()
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return left == ["checked"]
 
 
 def series(cfg):

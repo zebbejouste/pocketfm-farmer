@@ -29,8 +29,8 @@ for /f "delims=" %%v in ('%PYCMD% --version 2^>^&1') do echo Python: %%v
 echo Using: %PYCMD%
 
 echo.
-echo [1/4] Installing PyInstaller ...
-%PYCMD% -m pip install --upgrade pyinstaller || goto :err
+echo [1/4] Installing PyInstaller and uiautomator2 ...
+%PYCMD% -m pip install --upgrade pyinstaller -r requirements.txt || goto :err
 
 if exist adb\adb.exe goto :skip_adb
 echo [2/4] Downloading Android platform-tools (adb) ...

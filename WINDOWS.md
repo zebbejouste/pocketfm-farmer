@@ -84,6 +84,21 @@ Then press the big **▶ Start farming** button.
   chain count. The **Activity** box shows what's happening.
 - **To stop:** press **■ Stop**, or just close the window.
 
+## Options (both off by default)
+
+- **Faster control (uiautomator2)** — taps and reads the screen much faster.
+  It copies a small helper file to the phone and runs it while farming; no
+  app is installed. If it can't start, the program uses the normal way.
+  Nothing is copied while this is off. **Remove uiautomator2 from phone**
+  switches it off and deletes the helper.
+- **Use root** — only for **rooted** phones. Lets the program read PocketFM's
+  saved episode list, so **Read phone list** works and it knows exactly where
+  your unlocked episodes end. It only reads. The phone may ask you to allow
+  root for "Shell" the first time.
+
+If farming is already running, press Stop, then Start, after changing
+"Faster control".
+
 ## If something goes wrong
 
 1. Press **Check health** — it lists `[ok]`, `[WARN]`, `[FAIL]` lines.
@@ -92,7 +107,7 @@ Then press the big **▶ Start farming** button.
      popup, press Refresh
    - **PocketFM missing** → install and sign in on the phone first
    - **Phone list empty** → open a series in the app once (the list reads
-     the app's cache; a rooted phone makes this reliable) — or just use the
+     the app's cache, which needs a rooted phone with **Use root** on) — or use the
      Share → Copy link method
    - **Nothing happens when farming** → the phone screen may be locked or
      asleep; wake it and press Connect again
