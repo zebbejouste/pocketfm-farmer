@@ -275,6 +275,101 @@ class Tooltip:
         self.tip = self.job = None
 
 
+# ------------------------------------------------------- how to connect
+
+GUIDE_INTRO = (
+    "The program controls the phone through adb, Google's own tool for "
+    "controlling an Android phone from a computer. It is built into this "
+    "program. You only have to allow it on the phone, once.")
+
+# "# " starts a heading; the other lines are shown as they are
+GUIDE_USB = """\
+# 1. Turn on USB debugging on the phone
+Open Settings → About phone. On a Samsung, also open Software information.
+Tap Build number 7 times, until it says you are a developer.
+Go back to Settings and open Developer options. It is at the very bottom, \
+or under System. You can also search Settings for "developer".
+Turn on USB debugging.
+
+# 2. Plug the phone into the computer
+Use a cable that carries data. Some cheap cables only charge.
+
+# 3. Tap Allow on the phone
+The phone asks "Allow USB debugging?". Unlock it if you don't see the \
+question. Tick "Always allow from this computer", then tap Allow.
+
+# 4. Press Connect
+When the line at the top of this guide says "Connected", press Connect in \
+the main window, under 1 · Phone. That saves the phone.
+
+Leave the cable in while farming. It also keeps the phone charged.
+"""
+
+GUIDE_WIFI_CABLE = """\
+# With the cable, once (easiest)
+1. Connect the phone by USB first (see the USB cable tab).
+2. Put the phone and the computer on the same Wi-Fi.
+3. Press the button below. If the phone asks, tap Allow.
+4. When it says it is connected, unplug the cable.
+This lasts until the phone restarts. Then do it again.
+"""
+
+GUIDE_WIFI_PAIR = """\
+# Without a cable (Android 11 or newer)
+1. On the phone, open Settings → Developer options → Wireless debugging. \
+Turn it on, then tap its name to open it.
+2. Tap "Pair device with pairing code". Leave that box open, type what it \
+shows here, and press Pair. You do this only once.
+"""
+
+GUIDE_WIFI_CONNECT = """\
+3. Close that box. The Wireless debugging screen shows another "IP address \
+& Port", with a different number after the colon. Type that one here and \
+press Connect. It changes each time you turn Wireless debugging on.
+"""
+
+GUIDE_WIFI_NOTE = (
+    "Use Wi-Fi only on a network you trust, such as at home. Keep the phone "
+    "on a charger: its screen has to stay on.")
+
+GUIDE_HELP = """\
+# The computer doesn't see the phone
+Try another cable and another USB port.
+Swipe down on the phone, tap the USB notification and choose File transfer.
+Check that USB debugging is still on.
+
+# USB debugging can't be turned on (Samsung)
+Auto Blocker may be blocking it. It is in Settings → Security and privacy → \
+Auto Blocker. It protects the phone, so turn it back on when you stop farming.
+
+# "Allow USB debugging?" never appears
+Unlock the phone, unplug the cable and plug it back in.
+Still nothing? In Developer options tap Revoke USB debugging authorizations, \
+then plug it in again.
+
+# Wi-Fi doesn't connect
+Check that both are on the same Wi-Fi. A guest network often keeps devices \
+apart, and a VPN on the phone or computer can get in the way.
+After the phone restarts, set up Wi-Fi again.
+
+# When you are done farming for good
+Turn off USB debugging and Wireless debugging in Developer options.
+"""
+
+ADDRESS_RE = r"[^:\s]+:\d+"
+
+
+def phone_wifi_ip(serial):
+    """The phone's own address on the Wi-Fi, or None."""
+    try:
+        r = _adb(serial, "shell", "ip", "-4", "-o", "addr", "show", "wlan0",
+                 timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.search(r"\binet (\d+\.\d+\.\d+\.\d+)", r.stdout or "")
+    return m.group(1) if m else None
+
+
 # ------------------------------------------------------------------ the app
 
 class App:
@@ -299,6 +394,7 @@ class App:
         root.after(150, self._drain)
         root.after(2000, self._poll_state)
         root.after(2500, self._tail_logs)
+        self.guide = None  # the "How to connect" window
         self._u2_checking = False
         self._u2_found = None
         self._u2_busy = False  # installing
@@ -367,6 +463,8 @@ class App:
                    command=self._btn_refresh_devices).pack(side="left", padx=2)
         ttk.Button(row, text="Connect",
                    command=self._btn_connect).pack(side="left", padx=6)
+        ttk.Button(row, text="How to connect ...",
+                   command=self._btn_guide).pack(side="left", padx=2)
         row2 = ttk.Frame(f_phone)
         row2.pack(fill="x", padx=6, pady=(0, 6))
         ttk.Label(row2, text="Wi-Fi adb:").pack(side="left")
@@ -500,6 +598,18 @@ class App:
                 elif kind == "devices":
                     self._fill_devices(rest[0])
                     self._check_u2()
+                elif kind == "guide_devices":
+                    self._show_guide_status(rest[0])
+                elif kind == "wifi_ready":
+                    self.wifi_entry.delete(0, "end")
+                    self.wifi_entry.insert(0, rest[0])
+                    self.q.put(("guide_note", "Wi-Fi: connected and saved, "
+                                + rest[0] + ". You can unplug the cable."))
+                    self._refresh_after_wifi(rest[0])
+                elif kind == "guide_note":
+                    self._log(rest[0])
+                    if self.guide:
+                        self.var_guide_note.set(rest[0])
                 elif kind == "u2_phone":
                     self._show_u2_phone(rest[0])
                 elif kind == "u2_installed":
@@ -606,8 +716,12 @@ class App:
     def _fill_devices(self, devs):
         self.dev_cb["values"] = ["%s  [%s]" % (s, st) for s, st in devs.items()]
         if devs:
-            first = next((s for s, st in devs.items() if st == "device"),
-                         next(iter(devs)))
+            usable = [s for s, st in devs.items() if st == "device"]
+            saved = config.device(config.load())
+            # the saved phone first: one phone can be listed twice, once by
+            # USB and once by Wi-Fi
+            first = next((s for s in (saved["serial"], saved["wifi"])
+                          if s in usable), (usable or list(devs))[0])
             self.dev_cb.set(first)
             self.var_phone.set("phone: " + first)
         else:
@@ -631,7 +745,7 @@ class App:
                         "· Plug the phone in with a data USB cable\n"
                         "· Enable Developer options → USB debugging\n"
                         "· Accept the 'Allow USB debugging?' prompt on the "
-                        "phone\n\nThen press Refresh."))
+                        "phone\n\nPress 'How to connect ...' for every step."))
             return
         usable = [s for s, st in devs.items() if st == "device"]
         sel = self._selected_device()
@@ -665,7 +779,7 @@ class App:
 
     def _wifi_flow(self):
         target = self.wifi_entry.get().strip()
-        if not re.fullmatch(r"[^:\s]+:\d+", target):
+        if not re.fullmatch(ADDRESS_RE, target):
             self.q.put(("err", "Bad address",
                         "Enter the phone's Wi-Fi adb address as ip:port, "
                         "e.g. 192.168.1.50:5555"))
@@ -683,16 +797,215 @@ class App:
             cfg["device"]["serial"] = ""
             cfg["device"]["auto"] = False
             config.save(cfg)
-            self._log("Wi-Fi device saved: " + target)
+            self.q.put(("guide_note", "Wi-Fi: connected and saved, " + target))
             self.var_phone.set("phone: " + target)
+            device_tuning(target)
+            self.q.put(("devices", config.adb_devices()))
+        elif "authenticat" in out.lower() or "unauthorized" in out.lower():
+            self.q.put(("guide_note", "Wi-Fi: tap Allow on the phone, then "
+                        "connect again"))
         else:
             self.q.put(("warn", "Wi-Fi connect failed",
                         "Could not connect over Wi-Fi.\n\n"
-                        "· On Android 11+: Developer options → Wireless "
-                        "debugging (pair first)\n"
-                        "· Older phones: plug in USB once and run "
-                        "'adb tcpip 5555'\n"
+                        "· Are the phone and the computer on the same Wi-Fi?\n"
+                        "· Wi-Fi has to be set up on the phone first: press "
+                        "'How to connect ...' and open the Wi-Fi tab\n"
                         "· Or just use USB — it works the same"))
+
+    # ---- how to connect
+
+    def _btn_guide(self):
+        if self.guide:
+            self.guide.lift()
+            self.guide.focus_set()
+            return
+        self.guide = win = tk.Toplevel(self.root)
+        win.title("How to connect the phone")
+        win.geometry("660x640")
+        win.minsize(560, 480)
+        win.protocol("WM_DELETE_WINDOW", self._close_guide)
+        ttk.Label(win, text=GUIDE_INTRO, wraplength=620).pack(
+            anchor="w", padx=12, pady=(10, 4))
+        self.var_guide = tk.StringVar(value="Looking for the phone ...")
+        self.lb_guide = ttk.Label(win, textvariable=self.var_guide,
+                                  font=("TkDefaultFont", 10, "bold"),
+                                  wraplength=620)
+        self.lb_guide.pack(anchor="w", padx=12, pady=(2, 6))
+
+        tabs = ttk.Notebook(win)
+        tabs.pack(fill="both", expand=True, padx=10)
+        for name, text in (("USB cable (easiest)", GUIDE_USB),
+                           ("Wi-Fi", None), ("Not working?", GUIDE_HELP)):
+            page = ttk.Frame(tabs)
+            tabs.add(page, text=name)
+            if text:
+                self._guide_text(page, text).pack(fill="both", expand=True)
+            else:
+                self._build_guide_wifi(page)
+        ttk.Button(win, text="Close", command=self._close_guide).pack(
+            side="right", padx=10, pady=8)
+        self._poll_guide()
+
+    def _close_guide(self):
+        win, self.guide = self.guide, None
+        if win:
+            win.destroy()
+
+    def _guide_text(self, parent, text):
+        """Read-only text, as tall as it needs to be. "# " lines are bold."""
+        box = tk.Text(parent, wrap="word", relief="flat", padx=10, pady=4,
+                      font="TkDefaultFont", spacing3=2, height=1,
+                      background="#fafafa")
+        box.tag_configure("head", font=("TkDefaultFont", 10, "bold"),
+                          spacing1=4)
+        for line in text.splitlines():
+            head = line.startswith("# ")
+            box.insert("end", (line[2:] if head else line) + "\n",
+                       "head" if head else ())
+        box.configure(state="disabled")
+
+        def fit(_event=None):
+            lines = box.count("1.0", "end", "displaylines")
+            lines = lines[0] if isinstance(lines, tuple) else lines
+            box.configure(height=min(max(lines or 1, 1), 40))
+        box.bind("<Configure>", fit, add="+")
+        return box
+
+    def _build_guide_wifi(self, page):
+        self._guide_text(page, GUIDE_WIFI_CABLE).pack(fill="x")
+        ttk.Button(page, text="Switch the plugged-in phone to Wi-Fi",
+                   command=self._btn_wifi_setup).pack(anchor="w", padx=10,
+                                                      pady=(0, 6))
+        self._guide_text(page, GUIDE_WIFI_PAIR).pack(fill="x")
+        row = ttk.Frame(page)
+        row.pack(anchor="w", padx=10)
+        ttk.Label(row, text="IP address & Port:").pack(side="left")
+        self.pair_entry = ttk.Entry(row, width=22)
+        self.pair_entry.pack(side="left", padx=4)
+        ttk.Label(row, text="code:").pack(side="left")
+        self.pair_code = ttk.Entry(row, width=8)
+        self.pair_code.pack(side="left", padx=4)
+        ttk.Button(row, text="Pair", command=self._btn_pair).pack(side="left")
+        self._guide_text(page, GUIDE_WIFI_CONNECT).pack(fill="x")
+        row = ttk.Frame(page)
+        row.pack(anchor="w", padx=10)
+        ttk.Label(row, text="IP address & Port:").pack(side="left")
+        self.guide_wifi = ttk.Entry(row, width=22)
+        self.guide_wifi.pack(side="left", padx=4)
+        ttk.Button(row, text="Connect",
+                   command=self._btn_guide_wifi).pack(side="left")
+        self.var_guide_note = tk.StringVar(value="")
+        ttk.Label(page, textvariable=self.var_guide_note, wraplength=600,
+                  font=("TkDefaultFont", 9, "bold")).pack(anchor="w", padx=10,
+                                                          pady=(6, 0))
+        ttk.Label(page, text=GUIDE_WIFI_NOTE, wraplength=600,
+                  foreground="#666").pack(anchor="w", padx=10, pady=(4, 6))
+
+    def _refresh_after_wifi(self, target):
+        self.var_phone.set("phone: " + target)
+        self._thread(self._refresh_devices)
+
+    def _poll_guide(self):
+        if self.guide:
+            self._thread(lambda: self.q.put(
+                ("guide_devices", config.adb_devices())))
+            self.root.after(2500, self._poll_guide)
+
+    def _show_guide_status(self, devs):
+        if not self.guide:
+            return
+        ready = [s for s, st in devs.items() if st == "device"]
+        if ready:
+            text, color = "✔ Connected: " + ", ".join(ready), "#107c10"
+        elif "unauthorized" in devs.values():
+            text = "Phone found. Now tap Allow on the phone."
+            color = "#9a5b00"
+        elif devs:
+            text = "Phone found, but it doesn't answer. Unplug it and plug " \
+                   "it back in."
+            color = "#9a5b00"
+        else:
+            text, color = "The computer doesn't see a phone yet.", "#a4262c"
+        self.var_guide.set(text)
+        self.lb_guide.configure(foreground=color)
+
+    def _btn_guide_wifi(self):
+        self.wifi_entry.delete(0, "end")
+        self.wifi_entry.insert(0, self.guide_wifi.get().strip())
+        self.var_guide_note.set("Connecting ...")
+        self._btn_connect_wifi()
+
+    def _btn_pair(self):
+        target = self.pair_entry.get().strip()
+        code = re.sub(r"\s", "", self.pair_code.get())
+        if not re.fullmatch(ADDRESS_RE, target) or \
+                not re.fullmatch(r"\d{6}", code):
+            self.var_guide_note.set(
+                "Type the address with its number, such as "
+                "192.168.1.50:37123, and the 6-digit code.")
+            return
+        self.var_guide_note.set("Pairing ...")
+        self._thread(lambda: self._pair_flow(target, code))
+
+    def _pair_flow(self, target, code):
+        try:
+            r = _adb(None, "pair", target, code, timeout=30)
+            out = (r.stdout or "") + (r.stderr or "")
+        except (OSError, subprocess.SubprocessError):
+            out = ""
+        if "successfully paired" in out.lower():
+            self.q.put(("guide_note", "Paired. Now do step 3."))
+        else:
+            self.q.put(("guide_note",
+                        "Pairing did not work. Leave the box with the code "
+                        "open on the phone, and check the address and code. "
+                        "A code works only once."))
+
+    def _btn_wifi_setup(self):
+        if self.sup_thread and self.sup_thread.is_alive():
+            # it restarts the connection the farmer is using
+            self.var_guide_note.set("Farming is running. Press Stop first.")
+            return
+        self.var_guide_note.set("Switching to Wi-Fi ...")
+        self._thread(self._wifi_setup_flow)
+
+    def _wifi_setup_flow(self):
+        def note(text):
+            self.q.put(("guide_note", text))
+        usb = [s for s, st in config.adb_devices().items()
+               if st == "device" and ":" not in s and "._adb" not in s]
+        if len(usb) != 1:
+            note("Plug in one phone by USB first, and allow USB debugging."
+                 if not usb else "Several phones are plugged in. Leave only "
+                 "the one to use.")
+            return
+        ip = phone_wifi_ip(usb[0])
+        if not ip:
+            note("The phone is not on Wi-Fi. Turn its Wi-Fi on and try again.")
+            return
+        target = ip + ":5555"
+        try:
+            _adb(usb[0], "tcpip", "5555", timeout=20)
+            out = ""
+            for _ in range(5):  # the phone needs a moment to switch
+                time.sleep(2)
+                r = _adb(None, "connect", target, timeout=20)
+                out = ((r.stdout or "") + (r.stderr or "")).lower()
+                if "connected to" in out or "authenticat" in out:
+                    break
+        except (OSError, subprocess.SubprocessError):
+            out = ""
+        if "connected to" not in out:
+            note("Tap Allow on the phone, then press the button again."
+                 if "authenticat" in out else
+                 "Could not reach the phone over Wi-Fi. Are both on the same "
+                 "Wi-Fi? USB still works.")
+            return
+        cfg = config.load()
+        cfg["device"].update(wifi=target, serial="", auto=False)
+        config.save(cfg)
+        device_tuning(target)
+        self.q.put(("wifi_ready", target))
 
     # ---- options panel
 

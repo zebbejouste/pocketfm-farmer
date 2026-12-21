@@ -55,8 +55,12 @@ needs to be installed on the computer.
    It should save the device and say "PocketFM: installed".
    - Phone not appearing? Press **Refresh**, re-check the cable, and make
      sure you tapped **Allow** on the phone.
-   - Prefer no cable? Enter the phone's Wi-Fi adb address (`ip:port`) and
-     press **Connect Wi-Fi** — but USB is simpler and works the same.
+   - Prefer no cable? Press **How to connect ...** and open the **Wi-Fi**
+     tab. It walks you through it and has the buttons you need. USB is
+     simpler and works the same.
+
+**How to connect ...** explains every step in the program itself, shows
+whether the computer sees the phone, and has a **Not working?** page.
 
 ## Step 4 — Choose the series to farm
 
