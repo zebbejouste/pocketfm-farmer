@@ -85,6 +85,15 @@ OVERLAY_MARKERS = (
 # banner for hours (wedge oscillation). Optional "free" + case-insensitive.
 CTA_RE = r'(?i)text="[^"]*Unlock \d+ (?:free )?(?:episode|item)[^"]*"'
 
+# Header of the episode list in app versions without seasons
+SERIES_PAGE_RE = r'text="ALL [\d,.]+ EPISODES"|content-desc="Select episode range"'
+# Row label: "S3 E49 – Title" or, without seasons, "E1165. Title"
+EP_LABEL_RE = r'text="(?:S(\d+) )?E(\d+)\b'
+
+# PocketFM's own video ads play inside its normal window, with no ad activity
+# to recognize: a spinner (~8 s), the video, then a "Close ad" X.
+INAPP_AD_RE = r'resource-id="[^"]*:id/exo_ad_overlay"'
+
 def adb(*args, timeout=30):
     serial = None
     try:
@@ -102,12 +111,29 @@ def adb(*args, timeout=30):
     except Exception:
         pass
     cmd = ["adb", "-s", serial, *args] if serial else ["adb", *args]
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    # The phone answers in UTF-8. With the Windows default encoding one curly
+    # quote in a title could lose the whole answer.
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
+                          encoding="utf-8", errors="replace")
+
+LOAD_MORE_RE = r'text="LOAD MORE[^"]*"'
+
+def adb_sh(*args):
+    return adb("shell", *args).stdout or ""
+
+def swipe(x1, y1, x2, y2, ms):
+    """Swipe given in 1080x2340 coordinates, scaled to this phone."""
+    adb("shell", "input", "swipe",
+        *config.scaled(adb_sh, x1, y1, x2, y2), str(ms))
+
+def px(n):
+    """A distance measured on a 1080-wide screen, on this phone."""
+    return round(n * config.screen_size(adb_sh)[0] / 1080)
 
 def log(msg):
     line = f"{time.strftime('%H:%M:%S')} {msg}"
     print(line, flush=True)
-    with open(LOG, "a") as f:
+    with open(LOG, "a", encoding="utf-8") as f:
         f.write(line + "\n")
 
 def tap(x, y):
@@ -204,9 +230,12 @@ def find_close_button(xml, corner_allowed=False):
             continue
         w, h = int(bm.group(3)) - int(bm.group(1)), int(bm.group(4)) - int(bm.group(2))
         x, y = center
-        edge = (y < SH * 0.15 or y > SH * 0.85 or
-                x < SW * 0.15 or x > SW * 0.85)
-        if 30 <= w <= 200 and 30 <= h <= 200 and 0.6 <= w / h <= 1.6 and edge:
+        # Never the bottom: small icons there are mute/info buttons or part of
+        # the advert (340 such taps in the field: none closed an ad, several
+        # opened the advertised app).
+        edge = y < SH * 0.15 or (y <= SH * 0.85 and
+                                 (x < SW * 0.15 or x > SW * 0.85))
+        if px(30) <= w <= px(200) and px(30) <= h <= px(200) and 0.6 <= w / h <= 1.6 and edge:
             corner.append((attrs, center))
     if explicit:
         explicit.sort(key=lambda t: (t[0].get("clickable") != "true", t[1][1]))
@@ -243,17 +272,43 @@ def top_activity():
 
 def media_snapshot():
     out = adb("shell", "dumpsys", "media_session").stdout or ""
-    st = re.search(r"state=PlaybackState \{[^}]*?state=(\d)", out)
-    pos = re.findall(r"position=(\d+)", out)
+    # Only PocketFM's own session: the list holds every app's (YouTube, ...)
+    chunks = [c for c in re.split(r"(?=^\s*package=)", out, flags=re.M)
+              if re.match(r"\s*package=" + re.escape(PKG) + r"\s", c)]
+    chunks.sort(key=lambda c: "active=true" in c)
+    out = chunks[-1] if chunks else ""
+    st = re.search(r"state=PlaybackState \{[^}]*?state=(?:[A-Z_]+\()?(\d+)", out)
+    pos = re.findall(r"(?<!buffered )position=(\d+)", out)
     # full description line: "S8 E104 – Nitro, <Series Title>, null" —
     # the show title after the comma is needed for has_target_session
-    d = re.findall(r"description=(S\d+ E\d+[^\n]*)", out)
+    # (newer app versions: "E1165. The Final Hunt, <Series Title>, null")
+    d = re.findall(r"description=((?:S\d+ )?E\d+[^\n]*)", out)
     desc = re.sub(r",\s*null\s*$", "", d[-1].strip()) if d else ""
     return {
         "state": int(st.group(1)) if st else 0,
         "position": int(pos[-1]) if pos else None,
         "desc": desc,
     }
+
+def resume_playback(xml):
+    """Press play in PocketFM's own mini-player. The media key is only the
+    fallback: Android may hand it to another app (YouTube, ...)."""
+    n = node_bounds(xml, r'content-desc="Play button[^>]*player_mini_play_pause_btn'
+                         r'|player_mini_play_pause_btn[^>]*content-desc="Play button')
+    if n:
+        tap(*n)
+    else:
+        adb("shell", "input", "keyevent", "126")
+
+def pause_playback(xml):
+    """Pause PocketFM: while an episode plays, listening ads interrupt and
+    the user's place in the series moves on."""
+    n = node_bounds(xml, r'content-desc="Pause button[^>]*player_mini_play_pause_btn'
+                         r'|player_mini_play_pause_btn[^>]*content-desc="Pause button')
+    if n:
+        tap(*n)
+    else:
+        adb("shell", "input", "keyevent", "127")
 
 def app_alive():
     out = adb("shell", "pidof", PKG).stdout or ""
@@ -267,14 +322,15 @@ CKPT_DEFAULT = {
     "hunt_swipes": 0,
     "chains": 0,
     "wedged_streak": 0,
-    "last_unlock": 0,
+    "last_unlock": 0,   # epoch: last tap on the ad button (starts the cooldown)
+    "unlocked_at": 0,   # epoch: when episodes were last seen to unlock
     # Wall = last unlocked (season, episode). Seeded from config (the series
     # selector sets it from the app's cached episode list when it can read
     # it); None until known — the watcher then relies on the app's own
     # season-lock text and learns the wall from the UI on the first CTA.
     "wall_season": SER["wall"][0] if SER["wall"] else None,
     "wall_ep": SER["wall"][1] if SER["wall"] else None,
-    "quota_hits": 0,    # consecutive "Unable to Load Video" sheets (reward quota dry)
+    "quota_hits": 0,    # "Unable to Load Video" sheets since an ad last played
     "quota_resume_at": 0,  # epoch: when the daily ad limit resets (0 = farming allowed)
     "quota_set_at": 0,     # when the limit sheet was last parsed (gate lapses at the next midnight)
     "quota_probe_at": 0,   # epoch: next periodic probe of a parked gate (0 = probe now)
@@ -325,6 +381,11 @@ def classify(f, top, xml):
         return "overlay"
     if not xml:
         return "unknown"
+    # Between the ads of one offer: "Playing next ad in 2 / Unlock 3 Episodes
+    # with 9 more ads / 3/12 / Cancel". Nothing to tap: the text looks like the
+    # CTA, and Back would cancel the offer.
+    if node_bounds(xml, r'text="Playing next ad[^"]*"'):
+        return "next_ad"
     if node_bounds(xml, r'content-desc="Collapse Player"'):
         return "player"
     if node_bounds(xml, r'text="FREQUENTLY ASKED QUESTIONS"') or \
@@ -352,7 +413,8 @@ def classify(f, top, xml):
     if node_bounds(xml, r'text="Continue [Pp]laying"'):
         return "home"
     if node_bounds(xml, CTA_RE) or node_bounds(xml, r'text="Season \d+"') or \
-       node_bounds(xml, r'text="Resume"') or re.search(r"S\d+ E\d+", xml):
+       node_bounds(xml, r'text="Resume"') or re.search(r"S\d+ E\d+", xml) or \
+       node_bounds(xml, SERIES_PAGE_RE):
         return "series"
     if node_bounds(xml, r'text="' + re.escape(SERIES_TITLE) + r'[^"]*"'):
         return "series"  # partial render of the series page
@@ -363,14 +425,17 @@ def classify(f, top, xml):
 
 # ---------------------------------------------------------------- recovery
 
-def recover_to_app():
+def recover_to_app(awake=False):
+    """Bring the series page back. awake: another app was in front, so the
+    screen is on and unlocked. Returns "ad" if an ad is still running."""
     log(f"recover: deep-link relaunch to {SERIES_TITLE} page")
     adb("shell", "am", "force-stop", "com.android.vending")  # kill CTA Play pages
     adb("shell", "am", "force-stop", "org.lineageos.jelly")  # kill ad CTA browser pages
-    adb("shell", "input", "keyevent", "224")  # wake
-    time.sleep(2)
-    adb("shell", "input", "swipe", "540", "2000", "540", "600", "250")  # past lock screen
-    time.sleep(2)
+    if not awake:
+        adb("shell", "input", "keyevent", "224")  # wake
+        time.sleep(2)
+        swipe(540, 2000, 540, 600, 250)  # past lock screen
+        time.sleep(2)
     # Deep link straight to the series page; explicit component so the https
     # URL cannot open in a browser (no app-link verification on this build).
     adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW",
@@ -380,6 +445,12 @@ def recover_to_app():
     # race).
     for _ in range(4):
         xml = dump()
+        # An ad is still running and swallowed the link: leave it to the main
+        # loop, a blind tap below would click through the ad.
+        if classify(focus(), top_activity(), xml) in ("overlay", "next_ad") \
+                or node_bounds(xml, INAPP_AD_RE):
+            log("recover: an ad is still on screen; back to the main loop")
+            return "ad"
         # Require real series-page markers: the bare series title /
         # "Continue Playing" text also appears on the HOME screen, and that
         # false positive once parked the watcher on home for hours.
@@ -395,6 +466,8 @@ def recover_to_app():
     adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
     time.sleep(15)
     xml = dump()
+    if node_bounds(xml, SERIES_PAGE_RE):
+        return True  # already there; tapping its title would open the player
     n = node_bounds(xml, r'text="' + re.escape(SERIES_TITLE) + r'[^"]*"')
     if n and node_bounds(xml, r'text="Continue [Pp]laying"'):
         tap(*n)
@@ -406,22 +479,21 @@ def recover_to_app():
         return True
     if node_bounds(xml, r'text="Episodes"'):
         return True
-    tap(270, 1100)
+    tap(*map(int, config.scaled(adb_sh, 270, 1100)))
     time.sleep(10)
     return False
 
 # ---------------------------------------------------------------- progress
 
 def track_progress(xml):
-    eps = re.findall(r"S(\d+)\s*E(\d+)", xml)
     ms = media_snapshot()
     playing = ms["desc"] or "?"
-    highest = max(((int(s), int(e)) for s, e in eps), default=None)
-    hi = f"S{highest[0]} E{highest[1]}" if highest else "?"
+    highest = highest_ep(xml)
+    hi = config.ep_label(*highest) if highest else "?"
     line = (f"{time.strftime('%m-%d %H:%M')} playing=[{playing}] "
             f"highest_ep_visible=[{hi}] chains={CKPT['chains']} "
-            f"wall=S{CKPT.get('wall_season')}E{CKPT.get('wall_ep')}")
-    with open(PLOG, "a") as fh:
+            f"wall={wall_label()}")
+    with open(PLOG, "a", encoding="utf-8") as fh:
         fh.write(line + "\n")
     log("progress: " + line.split(" ", 1)[1])
 
@@ -437,7 +509,15 @@ def refresh_edge():
     if serial:
         cmd += ["--serial", serial]
     try:
-        subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+        if os.path.exists(EDGE_JSON):
+            os.remove(EDGE_JSON)  # never read an older scan's answer
+        subprocess.run(cmd, capture_output=True, text=True, timeout=180,
+                       encoding="utf-8", errors="replace")
+        if not os.path.exists(EDGE_JSON):
+            log("edge scan: no result" if config.option(CFG, "root") else
+                "edge scan: skipped (reading PocketFM's cache needs root); "
+                "looking for the edge on screen instead")
+            return
         with open(EDGE_JSON, encoding="utf-8") as f:
             data = json.load(f)
     except Exception as e:
@@ -450,19 +530,20 @@ def refresh_edge():
     serv = data.get("last_servable") or {}
     gated = data.get("first_gated") or {}
     old = (CKPT.get("wall_season"), CKPT.get("wall_ep"))
-    s, e = serv.get("season"), serv.get("episode")
+    s, e = config.edge_episode(serv) or (None, None)
     # The wall (last unlocked episode) only moves forward. The app's cached
     # episode-list API lags behind live unlocks, so a stale scan must never
     # drag the wall backward — that once sent the watcher hunting in the
     # wrong season for ~30 min.
     if s is not None and e is not None and \
-       (old[0] is None or old[1] is None or (s, e) > old):
+       (old[0] is None or old[1] is None or bool(old[0]) != bool(s)
+        or (s, e) > old):
         CKPT["wall_season"], CKPT["wall_ep"] = s, e
-        log(f"edge scan: last servable app EP {serv.get('natural')} = S{s} E{e} "
-            f"(was S{old[0]} E{old[1]})")
+        log(f"edge scan: last servable app EP {serv.get('natural')} = {config.ep_label(s, e)} "
+            f"(was {config.ep_label(*old) if old[1] is not None else '?'})")
     elif s is not None:
-        log(f"edge scan: last servable app EP {serv.get('natural')} = S{s} E{e} "
-            f"(stale; wall held at S{old[0]} E{old[1]})")
+        log(f"edge scan: last servable app EP {serv.get('natural')} = {config.ep_label(s, e)} "
+            f"(stale; wall held at {config.ep_label(*old)})")
     if gated.get("season") is not None and gated.get("episode") is not None:
         log(f"edge scan: first gated app EP {gated.get('natural')} = "
             f"S{gated['season']} E{gated['episode']} (banner target)")
@@ -478,7 +559,12 @@ LAST_MEDIA = {"position": None}
 STALL_TICKS = 0
 OVERLAY_CYCLES = 0
 UNKNOWN_STREAK = 0
+UNKNOWN_SINCE = 0.0  # when the current run of unknown screens began
 HOME_TAPS = 0
+AD_COUNT = ""        # "3/12" on the last between-ads sheet
+LOAD_FAIL_WAITS = (60, 120, 300, 600)  # s between tries when no ad loads
+UNKNOWN_LIMIT = 60       # s a mid-chain screen may stay unreadable
+INAPP_AD_LIMIT = 240     # s one in-app video ad may run before its X shows
 
 def on_chain_tap():
     global LAST_UNLOCK_TAP
@@ -487,7 +573,6 @@ def on_chain_tap():
     CKPT["hunt_swipes"] = 0
     CKPT["season_jumps"] = 0
     CKPT["wedged_streak"] = 0
-    CKPT["quota_hits"] = 0  # a successful unlock means quota/ad load works again
     LAST_UNLOCK_TAP = CKPT["last_unlock"]
     set_state("CHAIN")
 
@@ -499,6 +584,14 @@ def handle_overlay(xml, f):
     """CHAIN state (or a stray overlay): close end-cards / landing pages."""
     global OVERLAY_CYCLES
     OVERLAY_CYCLES += 1
+    # InMobi: the video is over and its end card offers "Skip All" ~25 s before
+    # the real X. Only on the end card, so the video itself always plays out.
+    skip = node_bounds(xml, r'content-desc="Skip All"')
+    if skip and node_bounds(xml, r'content-desc="Endcard"') and OVERLAY_CYCLES % 3:
+        log(f"end card; tapping Skip All {skip}")
+        tap(*skip)
+        time.sleep(1.5)
+        return
     # 0) the close-button detector (resource-id/label X + corner-square X).
     #    Corner heuristic only on real ad activities — on the app's own pages
     #    it taps innocent edge icons (mute toggle).
@@ -506,7 +599,7 @@ def handle_overlay(xml, f):
     if n:
         log(f"close-X found; tapping {n}")
         tap(*n)
-        time.sleep(5)
+        time.sleep(2)
         return
     # 1) classic close X by resource-id: fully covered by close-X's explicit
     #    CLOSE_ID_RE pass above (legacy branch removed — zero v2-era
@@ -525,11 +618,11 @@ def handle_overlay(xml, f):
             dims = re.search(r'bounds="\[0,0\]\[(\d+),(\d+)\]"', xml)
             W = int(dims.group(1)) if dims else 1080
             H = int(dims.group(2)) if dims else 2340
-            log(f"reward-granted card; corner-X tap ({W - 42}, {min(140, H // 8)})")
-            tap(W - 42, min(140, H // 8))
+            log(f"reward-granted card; corner-X tap ({W - px(42)}, {min(px(140), H // 8)})")
+            tap(W - px(42), min(px(140), H // 8))
         else:
             log(f"reward-granted card; tapping near text at {r}")
-            tap(r[0] + 120, r[1] - 40)  # the X usually sits above-right of the text
+            tap(r[0] + px(120), r[1] - px(40))  # the X usually sits above-right of the text
         time.sleep(5)
         # still there? try the neighbour search via a fresh dump next cycle
         return
@@ -550,7 +643,7 @@ def handle_overlay(xml, f):
             if cm:
                 for m2 in re.finditer(r'<node[^>]*text="(\d{1,3})"[^>]*>', xml):
                     bm = re.search(r'bounds="\[(\d+),(\d+)\]', m2.group(0))
-                    if bm and abs(int(bm.group(2)) - int(cm.group(2))) < 60:
+                    if bm and abs(int(bm.group(2)) - int(cm.group(2))) < px(60):
                         digit = int(m2.group(1))
                         break
         n = node_bounds(xml, r'resource-id="[^"]*continue_button[^"]*"') or \
@@ -622,8 +715,8 @@ def handle_overlay(xml, f):
         dims = re.search(r'bounds="\[0,0\]\[(\d+),(\d+)\]"', xml)
         W = int(dims.group(1)) if dims else 1080
         H = int(dims.group(2)) if dims else 2340
-        log(f"gms end-card corner-X fallback; tapping ({W - 42}, {min(140, H // 8)})")
-        tap(W - 42, min(140, H // 8))
+        log(f"gms end-card corner-X fallback; tapping ({W - px(42)}, {min(px(140), H // 8)})")
+        tap(W - px(42), min(px(140), H // 8))
         time.sleep(3)
         return
     time.sleep(0.5)  # tight loop: X pressed within ~2 s of appearing
@@ -642,16 +735,28 @@ def current_season(xml):
 def parse_eps(xml):
     """All episode labels on screen with their y-centres: [(s, e, y), ...]."""
     out = []
+    # The mini-player shows an episode label too, often of another series
+    mini = re.search(r'<node[^>]*(?:player_mini_container|content-desc="Mini player)[^>]*>', xml)
+    mb = mini and re.search(r'bounds="\[\d+,(\d+)\]\[\d+,(\d+)\]"', mini.group(0))
+    my1, my2 = map(int, mb.groups()) if mb else (0, 0)
     for m in re.finditer(r"<node[^>]*>", xml):
         tag = m.group(0)
-        em = re.search(r'text="S(\d+) E(\d+)', tag)
+        em = re.search(EP_LABEL_RE, tag)
         if em:
             b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
             if b:
                 x1, y1, x2, y2 = map(int, b.groups())
-                if x2 > x1 and y2 > y1:
-                    out.append((int(em.group(1)), int(em.group(2)), (y1 + y2) // 2))
+                if x2 > x1 and y2 > y1 and not (my1 <= y1 and y2 <= my2):
+                    out.append((int(em.group(1) or 0), int(em.group(2)), (y1 + y2) // 2))
     return out
+
+def highest_ep(xml):
+    """Furthest (season, episode) row on screen, or None."""
+    return max(((s, e) for s, e, _ in parse_eps(xml)), default=None)
+
+def wall_label():
+    s, e = CKPT.get("wall_season"), CKPT.get("wall_ep")
+    return "?" if s is None or e is None else config.ep_label(s, e)
 
 def learn_wall_episode(xml, cta_node):
     """Record the episode label directly above the CTA banner = last unlocked.
@@ -680,8 +785,26 @@ def learn_wall_episode(xml, cta_node):
     eps = [e for e in parse_eps(xml) if e[2] < cta_node[1]]
     if eps:
         s, e, _ = max(eps, key=lambda t: t[2])  # closest above the banner
+        old = (CKPT.get("wall_season"), CKPT.get("wall_ep"))
+        if None not in old and bool(old[0]) == bool(s) and (s, e) > old:
+            CKPT["unlocked_at"] = time.time()
         CKPT["wall_season"], CKPT["wall_ep"] = s, e
-        log(f"wall episode now S{s} E{e} (edge banner: {cta_text[:40]})")
+        log(f"wall episode now {config.ep_label(s, e)} (edge banner: {cta_text[:40]})")
+
+def learn_wall_from_sheet(xml):
+    """The reward sheet names what was just unlocked ("Episode 199 Unlocked",
+    "Episodes 199–201 Unlocked"), in the running numbers of app versions
+    without seasons. Season-numbered walls come from the list instead."""
+    m = re.search(r'text="Episodes? (?:\d+\D{1,3})?(\d+) Unlocked"', xml)
+    if not m or CKPT.get("wall_season"):
+        return
+    global LAST_UNLOCK_TAP
+    ep = int(m.group(1))
+    if ep > (CKPT.get("wall_ep") or 0):
+        CKPT["wall_season"], CKPT["wall_ep"] = 0, ep
+        CKPT["unlocked_at"] = time.time()
+        LAST_UNLOCK_TAP = 0.0  # that offer is done; the next needs no cooldown
+        log(f"unlocked up to {config.ep_label(0, ep)}")
 
 def parse_comeback(s):
     """'Come back in 12h 24m 32s' → seconds. Tolerates any d/h/m/s mix."""
@@ -715,6 +838,7 @@ def hunt_series(xml):
     # stale walls safe.
     cta_here = node_bounds(xml, CTA_RE)
     past_rows = bool(vis) and wall[0] is not None and wall[1] is not None \
+        and bool(wall[0]) == bool(vis[0][0]) \
         and min((s, e) for s, e, _ in vis) > wall
     ms = media_snapshot()
     has_target_session = bool(SERIES_TITLE_RE.search(ms["desc"] or ""))
@@ -722,7 +846,7 @@ def hunt_series(xml):
         cur = current_season(xml)
         oj = CKPT.get("overjump_streak", 0) + 1
         CKPT["overjump_streak"] = oj
-        wall_str = f"S{wall[0]} E{wall[1]}" if wall[0] is not None else "?"
+        wall_str = wall_label()
         log(f"over-jump detected #{oj} (past_text={bool(past_text)} past_rows={past_rows} "
             f"has_session={has_target_session} cur={cur} wall={wall_str}); deep-link reopen")
         # The deep link lands on the series page at the Continue-Playing
@@ -761,22 +885,29 @@ def hunt_series(xml):
         else:
             if ms["state"] == 2 and has_target_session:
                 log(f"daily limit active ({left}s left); resuming playback")
-                adb("shell", "input", "keyevent", "126")
+                resume_playback(xml)
                 time.sleep(8)
                 set_state("PLAYING")
                 return None
             log(f"daily limit active ({left}s left); playback continues")
             time.sleep(30)
             return None
+    # Banner on screen, or an app version with one long list: go for the banner
+    # directly. Waiting for playback to get there could take hours.
+    direct = bool(cta_here or node_bounds(xml, SERIES_PAGE_RE))
+    if direct and ms["state"] == 3 and has_target_session:
+        log("episode playing; pausing it to go to the ad button")
+        pause_playback(xml)
+        time.sleep(1)
     # Not over-jumped: if the pointer is paused, resume playback — episodes
     # auto-advance and the banner appears when the pointer hits the wall.
-    if ms["state"] == 2 and has_target_session:
+    if ms["state"] == 2 and has_target_session and not direct:
         log("re-watch paused; resuming playback")
-        adb("shell", "input", "keyevent", "126")
+        resume_playback(xml)
         time.sleep(8)
         set_state("PLAYING")
         return None
-    if ms["state"] == 3 and has_target_session:
+    if ms["state"] == 3 and has_target_session and not direct:
         # media playing — but check the CTA FIRST (the banner appears when
         # the pointer reaches the wall; don't sleep past it)
         n = node_bounds(xml, CTA_RE)
@@ -789,7 +920,7 @@ def hunt_series(xml):
             on_chain_tap()
             learn_wall_episode(xml, n)
             tap(*n)
-            time.sleep(12)
+            time.sleep(6)
             return None
         log("re-watch playing; waiting for pointer to reach the wall")
         set_state("PLAYING")
@@ -806,17 +937,27 @@ def hunt_series(xml):
         on_chain_tap()
         learn_wall_episode(xml, n)
         tap(*n)
-        time.sleep(12)
+        time.sleep(6)
         return None
     # Fast path to the unlock edge. While the episode list is scrolling the
     # series page floats a transient button ("Last unlocked", or "Last played"
     # when scrolled above the last played chapter) that jumps straight to the
     # unlock edge — exactly where the CTA banner lives. It only exists ~1-2s
     # after a fling, so the swipe+tap must run back-to-back in one adb shell
-    # command at the button's fixed spot. The destination is context-dependent,
-    # so verify the CTA actually appeared; on a miss, hand the fresher dump to
-    # the scroll hunt below instead of assuming success.
-    adb("shell", "input swipe 540 1700 540 500 400; input tap 540 1841")
+    # command at the button's fixed spot. That spot is only known for a
+    # 1080-wide screen; elsewhere it could hit an episode row, so there the
+    # button must be seen first (needs the quick u2 dump). The destination is
+    # context-dependent, so verify the CTA actually appeared; on a miss, hand
+    # the fresher dump to the scroll hunt below instead of assuming success.
+    if U2.ok:
+        swipe(540, 1700, 540, 500, 400)
+        jump = node_bounds(dump(), r'(?i)text="Last unlocked[^"]*"')
+        if jump:
+            tap(*jump)
+    elif config.screen_size(adb_sh)[0] == 1080:
+        adb("shell", "input swipe 540 1700 540 500 400; input tap 540 1841")
+    else:
+        swipe(540, 1700, 540, 500, 400)
     time.sleep(2)
     xml_fp = dump()
     n = node_bounds(xml_fp, CTA_RE)
@@ -829,11 +970,11 @@ def hunt_series(xml):
         on_chain_tap()
         learn_wall_episode(xml_fp, n)
         tap(*n)
-        time.sleep(12)
+        time.sleep(6)
         return None
     xml = xml_fp  # list may have moved (e.g. to "last played"); keep hunt fresh
     # Hunt: cumulative forward swipes (wall can be many rows down)
-    sx, sy = ("540", "1700")
+    start_ep = highest_ep(xml)
     xml_last = xml  # freshest dump after the last swipe (for LOAD MORE check)
     short_streak = 0
     for i in range(8):
@@ -843,18 +984,17 @@ def hunt_series(xml):
         # there (stale wall / dry quota), the label stays in the dump and the
         # short swipe repeats forever (observed 6x in a row) — cap it
         # at 2 and escalate to a full swipe past the row.
-        ws, we = CKPT.get("wall_season"), CKPT.get("wall_ep")
-        wall_label = re.search(r'text="S%d E%d\b' % (ws, we), xml_last) \
-            if ws is not None and we is not None else None
-        if wall_label and short_streak < 2:
+        wall_row = wall[0] is not None and wall in [
+            (s, e) for s, e, _ in parse_eps(xml_last)]
+        if wall_row and short_streak < 2:
             log("wall episode row visible; short swipe to reveal banner")
-            adb("shell", "input", "swipe", sx, "1700", sx, "1100", "500")
+            swipe(540, 1700, 540, 1100, 500)
             short_streak += 1
             time.sleep(2)
         else:
-            if wall_label:
+            if wall_row:
                 log("wall row still visible after short swipes; full swipe past it")
-            adb("shell", "input", "swipe", sx, sy, sx, "500", "400")
+            swipe(540, 1700, 540, 500, 400)
             short_streak = 0
         time.sleep(2)
         xml_last = dump()
@@ -868,15 +1008,23 @@ def hunt_series(xml):
             on_chain_tap()
             learn_wall_episode(xml_last, n2)
             tap(*n2)
-            time.sleep(12)
+            time.sleep(6)
             return None
-    CKPT["hunt_swipes"] = CKPT.get("hunt_swipes", 0) + 8
+        if node_bounds(xml_last, LOAD_MORE_RE):
+            break  # end of the loaded rows; more swipes change nothing
+    # Still reaching new episodes? Then this is a long list, not a drift: the
+    # edge can be hundreds of rows below the page's starting point.
+    reached = highest_ep(xml_last)
+    advancing = bool(reached and (start_ep is None or reached > start_ep))
+    if reached:
+        log(f"hunt reached {config.ep_label(*reached)}")
+    CKPT["hunt_swipes"] = 0 if advancing else CKPT.get("hunt_swipes", 0) + 8
     # Drift recovery: the CTA banner sits near the TOP of the list (next to
     # the Resume pointer) — scroll back UP in checked steps until found.
     if CKPT["hunt_swipes"] > 30:
         log("hunt drifted; climbing back up toward the banner")
         for i in range(12):
-            adb("shell", "input", "swipe", sx, "600", sx, sy, "400")
+            swipe(540, 600, 540, 1700, 400)
             time.sleep(2)
             xml2 = dump()
             n2 = node_bounds(xml2, CTA_RE)
@@ -888,7 +1036,7 @@ def hunt_series(xml):
                 log(f"cta found while climbing ({i})")
                 on_chain_tap()
                 tap(*n2)
-                time.sleep(12)
+                time.sleep(6)
                 return None
             # reached the top of the list (no more scroll movement)?
             if i >= 4 and node_bounds(xml2, r'text="Resume"'):
@@ -900,25 +1048,32 @@ def hunt_series(xml):
         CKPT["season_jumps"] = 0
         return None
     # Season jumps (wall lives in a later season; cap prevents wandering)
-    if CKPT.get("season_jumps", 0) >= 15:
+    if CKPT.get("season_jumps", 0) >= 15 and not advancing:
         log("too many season jumps without a chain; re-anchoring")
         CKPT["season_jumps"] = 0
         CKPT["hunt_swipes"] = 25
         return None
-    n = node_bounds(xml_last, r'text="Next Sea[^"]*"') or node_bounds(xml_last, r'text="LOAD MORE[^"]*"')
+    n = node_bounds(xml_last, r'text="Next Sea[^"]*"') or node_bounds(xml_last, LOAD_MORE_RE)
     if n:
         log("jumping to next season / load more")
         CKPT["season_jumps"] = CKPT.get("season_jumps", 0) + 1
+        before = highest_ep(xml_last)
         tap(*n)
-        time.sleep(8)
-        xml_last = dump()
+        for _ in range(8):  # until the new rows are there
+            time.sleep(1)
+            xml_last = dump()
+            if node_bounds(xml_last, CTA_RE) or highest_ep(xml_last) != before \
+                    or not node_bounds(xml_last, LOAD_MORE_RE):
+                break
         n2 = node_bounds(xml_last, CTA_RE)
         if n2:
             log("cta found after season jump")
             on_chain_tap()
             learn_wall_episode(xml_last, n2)
             tap(*n2)
-            time.sleep(12)
+            time.sleep(6)
+        return None
+    if advancing:
         return None
     # Mini-player blocks the list: retry shortly
     if node_bounds(xml_last, r'content-desc="Mini player[^"]*"'):
@@ -969,6 +1124,8 @@ while True:
                 log(f"edge refresh error: {e}")
         save_ckpt(CKPT)
 
+        learn_wall_from_sheet(xml)
+
         # ---- global overrides (any state) ----
         if screen == "anr":
             log("ANR detected; closing")
@@ -989,10 +1146,12 @@ while True:
             continue
         if screen == "other_app":
             log(f"other app on top (top={top}); recovering")
-            recover_to_app()
-            set_state("NAVIGATING")
+            if recover_to_app(awake=True) != "ad":
+                set_state("NAVIGATING")
             continue
         if screen == "overlay":
+            UNKNOWN_STREAK = 0  # each ad gets its own waiting time
+            CKPT["quota_hits"] = 0  # an ad did load (tapping the CTA proves nothing)
             handle_overlay(xml, f)
             # Mintegral/Cocos playables need ~20 cycles before their X-tap
             # rotation; resetting the counter here livelocked the countdown
@@ -1002,27 +1161,46 @@ while True:
                 OVERLAY_CYCLES = 0
                 set_state("NAVIGATING")
             continue
+        if screen == "next_ad":
+            UNKNOWN_STREAK = 0
+            OVERLAY_CYCLES = 0
+            n = re.search(r'text="(\d+/\d+)"', xml)
+            if CKPT["state"] != "CHAIN" or (n and n.group(1) != AD_COUNT):
+                AD_COUNT = n.group(1) if n else ""
+                log(f"ads watched: {AD_COUNT or '?'}")
+            set_state("CHAIN")
+            time.sleep(2)
+            continue
         if screen == "unknown":
             UNKNOWN_STREAK += 1
+            if UNKNOWN_STREAK == 1:
+                UNKNOWN_SINCE = time.time()
+            waited = time.time() - UNKNOWN_SINCE
+            in_ad = bool(node_bounds(xml, INAPP_AD_RE))
+            if in_ad and time.time() - LAST_UNLOCK_TAP < 1800:
+                set_state("CHAIN")  # e.g. a restart in the middle of an offer
+            if CKPT["state"] == "CHAIN" and \
+                    waited < (INAPP_AD_LIMIT if in_ad else UNKNOWN_LIMIT):
+                # mid-chain the ad itself dumps as "unknown" while it loads,
+                # plays or rotates; Back aborts the ad and the deep-link
+                # relaunch re-arms it (recovery spiral). Re-dump instead.
+                if UNKNOWN_STREAK % 5 == 1:
+                    log(f"ad {'playing' if in_ad else 'loading'} "
+                        f"({int(waited)}s); waiting for its X")
+                time.sleep(2)
+                continue
             if UNKNOWN_STREAK == 1:
                 # most unknowns are a page caught mid-render; re-dump next
                 # cycle instead of Back-ing the app off the screen
                 log("unknown screen (1); re-dumping (render race)")
                 time.sleep(6)
                 continue
-            if CKPT["state"] == "CHAIN" and UNKNOWN_STREAK < 8:
-                # mid-chain the ad itself dumps as "unknown" while it renders
-                # or rotates; Back aborts the ad and the deep-link relaunch
-                # re-arms it (recovery spiral). Re-dump instead.
-                log(f"unknown screen ({UNKNOWN_STREAK}) in CHAIN; re-dumping (ad in flight)")
-                time.sleep(6)
-                continue
             log(f"unknown screen ({UNKNOWN_STREAK}); Back, then recover")
             adb("shell", "input", "keyevent", "4")
             time.sleep(4)
             if UNKNOWN_STREAK >= 3:
-                recover_to_app()
-                set_state("NAVIGATING")
+                if recover_to_app() != "ad":
+                    set_state("NAVIGATING")
                 UNKNOWN_STREAK = 0
             continue
         UNKNOWN_STREAK = 0
@@ -1031,7 +1209,7 @@ while True:
         if screen == "player":
             log("fullscreen player; Back to series page")
             adb("shell", "input", "keyevent", "4")
-            time.sleep(6)
+            time.sleep(2)
             xml2 = dump()
             n2 = node_bounds(xml2, CTA_RE)
             if n2 and time.time() - LAST_UNLOCK_TAP >= 90:
@@ -1063,8 +1241,9 @@ while True:
         if screen == "quota_sheet":
             # Reward video failed to load ("Unable to Load Video"). First hit:
             # one genuine retry — transient ad-load failures do recover.
-            # Repeats: quota dry. Dismiss with Try Later and back off with
-            # exponential waits; 4 consecutive hits hand off to the keeper.
+            # Repeats: dismiss with Try Later and wait, briefly at first. This
+            # sheet does not mean the daily limit is reached (that one has its
+            # own sheet), only that no ad came back this time.
             hits = CKPT.get("quota_hits", 0) + 1
             CKPT["quota_hits"] = hits
             if hits == 1:
@@ -1077,16 +1256,19 @@ while True:
                     adb("shell", "input", "keyevent", "4")
                     time.sleep(5)
                 continue
-            backoff = min(600 * 2 ** (hits - 2), 3600)
-            log(f"quota_sheet #{hits}: quota dry; Try Later + back off {backoff}s")
+            backoff = LOAD_FAIL_WAITS[min(hits - 2, len(LOAD_FAIL_WAITS) - 1)]
+            log(f"quota_sheet #{hits}: PocketFM could not load an ad; "
+                f"trying again in {backoff}s")
             set_state("NAVIGATING")
             n = node_bounds(xml, r'text="Try Later"')
             if n:
                 tap(*n)
             else:
                 adb("shell", "input", "keyevent", "4")
-            if hits >= 4:
-                log("quota dry: repeated failures; exiting for playback keeper")
+            if hits >= 2 + len(LOAD_FAIL_WAITS):
+                CKPT["quota_hits"] = 0
+                save_ckpt(CKPT)
+                log("no ad loaded after many tries; exiting for playback keeper")
                 raise SystemExit(0)
             # Live backoff: PocketFM can launch an ad during the wait (observed:
             # a GMS ad played unattended for minutes while this slept),
@@ -1098,15 +1280,17 @@ while True:
                 time.sleep(15)
                 top2 = top_activity()
                 screen2 = classify(focus(), top2, dump())
-                if screen2 in ("overlay", "unknown", "quota_sheet", "daily_limit",
+                if screen2 in ("overlay", "unknown", "next_ad", "quota_sheet", "daily_limit",
                                "anr", "other_app", "progress_sheet", "rewards",
                                "permission"):
                     log(f"backoff interrupted: {screen2} on top (top={top2}); "
                         f"handing to main loop")
+                    if screen2 in ("overlay", "unknown", "next_ad"):
+                        set_state("CHAIN")  # an ad is loading, e.g. tapped by hand
                     break
                 if time.time() - last_beat >= 60:
                     last_beat = time.time()
-                    log(f"quota dry; backing off ({int(deadline - time.time())}s left)")
+                    log(f"no ad available yet; trying again in {max(0, int(deadline - time.time()))}s")
             continue
         if screen == "daily_limit":
             # Chain finished on the daily streak (e.g. 8/8) and the app says

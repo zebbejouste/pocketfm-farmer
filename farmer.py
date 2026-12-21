@@ -49,7 +49,8 @@ def say(msg=""):
 
 def _adb(serial, *args, timeout=30):
     cmd = ["adb"] + (["-s", serial] if serial else []) + list(args)
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
+                          encoding="utf-8", errors="replace")
 
 
 def _dump(serial, tag="farmer-ui"):
@@ -148,7 +149,7 @@ def _title_ok(t):
     t = t.strip()
     if not (3 <= len(t) <= 60) or not re.search(r"[A-Za-z]", t):
         return False
-    if re.match(r"^S\d+\s*E\d+", t) or re.match(r"^\d{1,2}:\d{2}$", t):
+    if re.match(r"^(?:S\d+\s*)?E\d+\b", t) or re.match(r"^\d{1,2}:\d{2}$", t):
         return False
     return not _TITLE_SKIP_RE.match(t)
 
@@ -159,6 +160,14 @@ def _guess_title(xml):
     shows it to the user for confirmation, so a wrong guess is recoverable."""
     if not xml:
         return ""
+    # The page's own header first: the title sits beside its Back button
+    # (further down there can be the author, reviews, ...)
+    back = re.search(r'content-desc="Back"[^>]*bounds="\[\d+,(\d+)\]\[\d+,(\d+)\]"', xml)
+    if back:
+        y1, y2 = map(int, back.groups())
+        for text, _cx, cy in _ui_texts(xml):
+            if y1 <= cy <= y2 and _title_ok(text):
+                return text.strip()
     dims = re.search(r'bounds="\[0,0\]\[(\d+),(\d+)\]"', xml)
     sh_ = int(dims.group(2)) if dims else 2340
     cands = sorted((cy, text.strip()) for text, _cx, cy in _ui_texts(xml)
@@ -198,9 +207,7 @@ def _set_wall(serial, show_hash):
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
     if d.get("boundary_found"):
-        ls = d.get("last_servable") or {}
-        if ls.get("season") is not None and ls.get("episode") is not None:
-            return ls["season"], ls["episode"]
+        return config.edge_episode(d.get("last_servable"))
     return None
 
 
@@ -210,6 +217,9 @@ def _confirm_title(serial, show_hash):
     say("opening the series page on the phone to read its title ...")
     _open_deeplink(serial, config.deeplink_for(show_hash))
     guess = _guess_title(_dump(serial, "series-title"))
+    saved = config.load()["series"]
+    if saved.get("show_hash") == show_hash and saved.get("title"):
+        guess = saved["title"]  # already set up; e.g. an ad hides the page
     say(f"  title on the phone looks like: {guess!r}" if guess
         else "  could not read a title off the screen")
     try:
@@ -224,6 +234,7 @@ def _confirm_title(serial, show_hash):
 
 def _save_series(cfg, serial, show_hash, title):
     old = cfg["series"].get("show_hash") or ""
+    config.remember_show(cfg, show_hash, title)  # keeps the previous one too
     cfg["series"]["title"] = title
     cfg["series"]["show_hash"] = show_hash
     cfg["series"]["deeplink"] = ""  # derived from show_hash by config.py
@@ -238,7 +249,7 @@ def _save_series(cfg, serial, show_hash, title):
     say()
     say(f"series saved: {title!r}  (show {show_hash})")
     if wall:
-        say(f"wall (last unlocked): S{wall[0]} E{wall[1]}")
+        say(f"wall (last unlocked): {config.ep_label(*wall)}")
     else:
         say("wall: unknown yet — the watcher learns it from the app on the "
             "first unlock; scrolling the series' episode list near the "
@@ -512,7 +523,7 @@ def cmd_status(a):
     say(f"  device : serial={d['serial'] or '-'} wifi={d['wifi'] or '-'} "
         f"auto={d['auto']}")
     if s["title"]:
-        wall = (f"S{s['wall'][0]} E{s['wall'][1]}" if s["wall"] else "unknown")
+        wall = (config.ep_label(*s["wall"]) if s["wall"] else "unknown")
         say(f"  series : {s['title']!r}  show={s['show_hash']}  wall={wall}")
     else:
         say("  series : not configured (run: python3 farmer.py series)")
@@ -626,9 +637,13 @@ def cmd_doctor(a):
         line(True, "uiautomator2 option: off")
     else:
         ok = config.uiautomator2_available()
-        line(ok or None, "uiautomator2 option: on" if ok else
-             "uiautomator2 option: on, but not installed; using plain adb "
-             "(pip install uiautomator2)")
+        on_phone = ok and serial and config.u2_phone_state(serial) == "installed"
+        line(bool(on_phone) or None,
+             "uiautomator2 option: on" if on_phone else
+             "uiautomator2 option: on, but not installed; using the slower "
+             "normal control (" + (
+                 "python3 farmer.py options --install-uiautomator2" if ok else
+                 "pip install uiautomator2") + ")")
     line(bool(s["title"] and s["show_hash"]),
          f"series configured: {s['title']!r}" if s["title"] else
          "series NOT configured (run: python3 farmer.py series)")
@@ -663,11 +678,33 @@ def cmd_options(a):
         if not config.remove_u2_helper(serial):
             sys.exit("could not remove uiautomator2 from the phone")
         say("uiautomator2 removed from the phone")
+    if a.install_uiautomator2:
+        if other_instances():
+            sys.exit("the farmer is running; stop it first: "
+                     "python3 farmer.py stop")
+        if not config.uiautomator2_available():
+            sys.exit("this computer does not have it yet: "
+                     "pip install uiautomator2")
+        serial = config.pick_serial(config.load())
+        if not serial:
+            sys.exit("no phone reachable; connect it first")
+        say(config.U2_ABOUT)
+        say()
+        say("installing it on the phone ...")
+        error = config.install_u2_helper(serial)
+        if error:
+            sys.exit(f"could not install it: {error}\n"
+                     "farming still works, with the slower normal control")
+        config.set_option("uiautomator2", True)
+        say("installed and working")
     cfg = config.load()
     for name in ("uiautomator2", "root"):
         say(f"{name:13}: {'on' if config.option(cfg, name) else 'off'}")
     if a.uiautomator2 == "on" and not config.uiautomator2_available():
         say("note: uiautomator2 is not installed yet (pip install uiautomator2)")
+    elif a.uiautomator2 == "on":
+        say("it is used only if its script is on the phone "
+            "(--install-uiautomator2 puts it there)")
     if a.uiautomator2 or a.root:
         say("a running farmer picks this up after a restart")
 
@@ -765,6 +802,8 @@ def main():
                    help="faster taps and screen reads")
     p.add_argument("--root", choices=("on", "off"),
                    help="read PocketFM's cached episode list with su")
+    p.add_argument("--install-uiautomator2", action="store_true",
+                   help="copy its script to the phone and switch it on")
     p.add_argument("--remove-uiautomator2", action="store_true",
                    help="switch it off and delete its helper from the phone")
     p.set_defaults(func=cmd_options)

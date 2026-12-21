@@ -71,7 +71,11 @@ Under **2 · Series to farm**:
 
 Either way the program opens the series page on the phone and asks you to
 **confirm the title** — check it's the right series (you can correct it).
-Then press the big **▶ Start farming** button.
+The series then stays in the dropdown, so you can switch back to it later with
+**Use selected**. Then press the big **▶ Start farming** button.
+
+Rest the mouse on **phone**, **series**, **wall**, **chains** or **last
+unlock** at the top of the window to see what it means.
 
 ## Step 5 — Let it farm
 
@@ -88,10 +92,11 @@ Then press the big **▶ Start farming** button.
 ## Options (both off by default)
 
 - **Faster control (uiautomator2)** — taps and reads the screen much faster.
-  It copies a small helper file to the phone and runs it while farming; no
-  app is installed. If it can't start, the program uses the normal way.
-  Nothing is copied while this is off. **Remove uiautomator2 from phone**
-  switches it off and deletes the helper.
+  It needs the uiautomator2 script on the phone. **Install uiautomator2
+  script** explains what that is and copies it only if you press Yes; no app
+  is installed. Without the script, farming still works, with the slower
+  normal control. **Remove uiautomator2 from phone** switches it off and
+  deletes the script.
 - **Use root** — only for **rooted** phones. Lets the program read PocketFM's
   saved episode list, so **Read phone list** works and it knows exactly where
   your unlocked episodes end. It only reads. The phone may ask you to allow

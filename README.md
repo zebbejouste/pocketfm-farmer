@@ -106,14 +106,16 @@ Both are **off** until you turn them on. Most people don't need them.
 
 ### Faster control (uiautomator2)
 
-Taps and reads the screen faster. It copies one small helper file to the phone, and doesn't install an app. If it can't start, the program uses the normal method.
+uiautomator2 is a free, open-source tool for controlling an Android phone from a computer. With its script on the phone, the program taps and reads the screen faster. The script is one file of about 4 MB, not an app, and it doesn't need root. It is copied only when you install it.
 
-- **Windows:** tick **Faster control**. **Remove uiautomator2 from phone** deletes the helper again.
+Without the script, farming still works: the program uses the slower normal control.
+
+- **Windows:** press **Install uiautomator2 script**, read what it does and press **Yes**. That also ticks **Faster control**. **Remove uiautomator2 from phone** deletes the script again. A button is gray when there is nothing for it to do.
 - **Linux and Mac:**
 
   ```bash
   pip install uiautomator2 websocket-client
-  python3 farmer.py options --uiautomator2 on
+  python3 farmer.py options --install-uiautomator2   # copies the script, switches it on
   python3 farmer.py options --remove-uiautomator2    # undo
   ```
 

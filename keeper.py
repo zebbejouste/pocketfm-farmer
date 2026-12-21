@@ -75,6 +75,7 @@ TARGET_DEEPLINK = env("TARGET_DEEPLINK", SER["deeplink"])
 SEARCH_BTN_RE = re.compile(env("SEARCH_BTN_REGEX", r"search"), re.I)
 PLAY_BTN_RE = re.compile(env("PLAY_BTN_REGEX", r"^(play|resume|continue|watch)\b"), re.I)
 MINI_PLAY_RE = re.compile(env("MINI_PLAY_REGEX", r"^play$|play.?pause|^resume$"), re.I)
+MINI_PLAYER_BTN_RE = re.compile(r"player_mini|^mini player|^play button\.?$", re.I)
 
 # Last-resort coordinates ("x,y"), used only if the element is not found in
 # the UI dump. Screen layouts differ per phone, so these default to unset —
@@ -353,7 +354,8 @@ class Phone:
         time.sleep(2)
         win = self.window_dump()
         if re.search(r"(mShowingLockscreen|isKeyguardShowing|mKeyguardShowing)=true", win):
-            self.adb.sh("input", "swipe", "540", "2000", "540", "600", "250")
+            self.adb.sh("input", "swipe",
+                        *config.scaled(self.adb.sh, 540, 2000, 540, 600), "250")
             time.sleep(2)
 
     def close_anr(self):
@@ -474,7 +476,9 @@ class Keeper:
             self.p.adb.tap(*n.center)
             time.sleep(6)
 
-        self.p.tap_node_or(PLAY_BTN_RE, PLAY_XY, "play button")
+        # never the mini-player's button: it plays whatever was on before
+        self.p.tap_node_or(PLAY_BTN_RE, PLAY_XY, "play button",
+                           exclude=MINI_PLAYER_BTN_RE)
         for _ in range(6):
             time.sleep(3)
             if self.playing_now():
@@ -484,11 +488,13 @@ class Keeper:
 
     def resume(self):
         log.info("resuming playback")
-        self.p.adb.key(KEY_MEDIA_PLAY)
+        # PocketFM's own button first: Android may hand the media key to
+        # another app (YouTube, ...)
+        self.p.tap_node_or(MINI_PLAY_RE, MINI_XY, "mini-player play", timeout=5)
         time.sleep(4)
         if self.playing_now():
             return True
-        self.p.tap_node_or(MINI_PLAY_RE, MINI_XY, "mini-player play")
+        self.p.adb.key(KEY_MEDIA_PLAY)
         time.sleep(5)
         return self.playing_now()
 

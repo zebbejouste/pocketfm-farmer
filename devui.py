@@ -3,7 +3,8 @@
 
 1. U2 fast path (uiautomator2/openatx): ~0.2 s dumps, precise taps, SET_TEXT
    input that cannot garble. Used only when options.uiautomator2 is on in
-   config.json; falls back to plain adb when it is off or unavailable.
+   config.json and its script was installed on the phone (never copied from
+   here); otherwise falls back to the slower plain adb.
 
 2. CDP bridge into the app's webviews (works on devices that expose
    webview_devtools_remote_<pid> sockets for the app). Lets us see and click
@@ -60,7 +61,11 @@ def resolve_serial():
 def _sh(*args, timeout=30, serial=None):
     s = serial or resolve_serial()
     cmd = ["adb", "-s", s, *args] if s else ["adb", *args]
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
+                          encoding="utf-8", errors="replace")
+
+
+SLOWER = ", using the slower normal control"
 
 
 class U2:
@@ -77,6 +82,14 @@ class U2:
         if not self.serial:
             self.status = "unavailable (no phone)"
             return
+        # connect() would copy the script; that is for the user to decide
+        state = config.u2_phone_state(self.serial)
+        if state is None:
+            state = config.u2_phone_state(self.serial)
+        if state != "installed":
+            self.status = ("could not check the phone" if state is None else
+                           "not installed on the phone") + SLOWER
+            return
         try:
             import uiautomator2
             self.d = uiautomator2.connect(self.serial)
@@ -84,10 +97,10 @@ class U2:
             self.ok = True
             self.status = "on"
         except ImportError as e:
-            self.status = f"unavailable (not installed: {e})"
+            self.status = f"unavailable (not installed: {e})" + SLOWER
         except Exception as e:
             self._fail()
-            self.status = f"unavailable ({e!r})"
+            self.status = f"unavailable ({e!r})" + SLOWER
 
     def _fail(self):
         """Give up on u2 for this run. Its phone helper must be stopped too:

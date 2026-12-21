@@ -66,6 +66,8 @@ _DEFAULTS = {
     "series": {"title": "", "show_hash": "", "deeplink": "",
                "wall_season": None, "wall_ep": None},
     "options": {"uiautomator2": False, "root": False},
+    # every series set up so far, newest first: {"show_hash", "title"}
+    "library": {"shows": []},
 }
 
 
@@ -92,6 +94,46 @@ def save(cfg):
     os.replace(tmp, CONFIG_PATH)
 
 
+def ep_label(season, episode):
+    """Episode name as the app shows it. Season 0 = this app version numbers
+    the episodes straight through ("E1165") instead of by season ("S3 E49")."""
+    return f"S{season} E{episode}" if season else f"E{episode}"
+
+
+def edge_episode(info):
+    """(season, episode) from an edge-scan entry, or None. Titles without a
+    season prefix use the running number the app displays (season 0)."""
+    info = info or {}
+    if info.get("season") is not None and info.get("episode") is not None:
+        return info["season"], info["episode"]
+    if info.get("natural") is not None:
+        return 0, info["natural"]
+    return None
+
+
+_SCREEN = None
+
+
+def screen_size(sh):
+    """(width, height) of the phone's screen. sh runs an adb shell command
+    and returns its output."""
+    global _SCREEN
+    if _SCREEN is None:
+        dims = re.findall(r"(\d+)x(\d+)", sh("wm", "size") or "")
+        if not dims:
+            return 1080, 2340
+        _SCREEN = tuple(map(int, dims[-1]))  # "Override size" comes last
+    return _SCREEN
+
+
+def scaled(sh, *xy):
+    """x, y, x, y ... measured on a 1080x2340 screen -> strings for `input`
+    on this phone's screen."""
+    w, h = screen_size(sh)
+    return [str(round(v * (h / 2340 if i % 2 else w / 1080)))
+            for i, v in enumerate(xy)]
+
+
 def python_cmd(script, *args):
     """Command list that runs one of the tool's scripts (e.g. edge_scan).
     Dev checkout: the script file itself. Frozen exe: this executable in
@@ -112,6 +154,27 @@ def device(cfg):
     d["serial"] = os.environ.get("ADB_SERIAL") or d.get("serial") or ""
     d["wifi"] = os.environ.get("ADB_WIFI") or d.get("wifi") or ""
     return d
+
+
+def saved_shows(cfg):
+    """[(show_hash, title)] of the series set up before, newest first. The
+    current one is always in it, also in configs from before this list."""
+    listed = cfg["library"].get("shows")
+    out = {}
+    for e in listed if isinstance(listed, list) else []:
+        if isinstance(e, dict) and e.get("show_hash") and e.get("title"):
+            out.setdefault(e["show_hash"], e["title"])
+    h, title = cfg["series"]["show_hash"], cfg["series"]["title"]
+    if h and title:
+        out = {**out, h: title} if h in out else {h: title, **out}
+    return list(out.items())
+
+
+def remember_show(cfg, show_hash, title):
+    """Put a series at the top of the saved list (the caller saves cfg)."""
+    rest = [(h, t) for h, t in saved_shows(cfg) if h != show_hash]
+    cfg["library"]["shows"] = [{"show_hash": h, "title": t}
+                               for h, t in [(show_hash, title)] + rest]
 
 
 def option(cfg, name):
@@ -135,6 +198,61 @@ def uiautomator2_available():
         return False
 
 
+U2_ABOUT = """\
+What it is: uiautomator2 is a free, open-source tool for controlling an \
+Android phone from a computer.
+
+What it does here: the farmer reads the screen and taps through it, which is \
+faster than the normal way.
+
+What gets installed: one script file (about 4 MB, /data/local/tmp/u2.apk). \
+It is not an app, so no icon appears, and it does not need root. The farmer \
+starts it when farming with Faster control on.
+
+Without it, farming still works. It uses the slower normal control instead. \
+You can remove the script at any time."""
+
+
+def u2_phone_state(serial):
+    """What uiautomator2 has on the phone: "installed" (its script),
+    "leftovers" (only other parts of it), "none", or None = could not check."""
+    try:
+        r = subprocess.run(
+            ["adb", "-s", serial, "shell",
+             "ls /data/local/tmp/u2.* 2>/dev/null; "
+             "pm list packages --user 0 com.github.uiautomator2; echo checked"],
+            capture_output=True, text=True, errors="ignore", timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    # Match exact lines: some phones (Samsung's Secure Folder) mix error text in
+    found = (r.stdout or "").split()
+    if "checked" not in found:
+        return None
+    if "/data/local/tmp/u2.apk" in found:
+        return "installed"
+    if any(w.startswith("/data/local/tmp/u2.")
+           or w == "package:com.github.uiautomator2" for w in found):
+        return "leftovers"
+    return "none"
+
+
+def install_u2_helper(serial):
+    """Copy uiautomator2's script to the phone and try it once. Returns "" when
+    it works, else what went wrong. Only ever called when the user asks."""
+    try:
+        import uiautomator2
+        d = uiautomator2.connect(serial)
+        d.info  # copies the script, starts it, asks it something
+    except Exception as e:
+        return str(e) or repr(e)
+    try:
+        d.stop_uiautomator()
+    except Exception:
+        pass
+    return "" if u2_phone_state(serial) == "installed" else \
+        "the script is not on the phone after copying it"
+
+
 def remove_u2_helper(serial):
     """Undo everything uiautomator2 leaves on the phone: stop its helper,
     delete the helper file, and uninstall its keyboard app if present (this
@@ -152,11 +270,9 @@ def remove_u2_helper(serial):
         sh("rm", "-f", "/data/local/tmp/u2.apk", "/data/local/tmp/u2.jar")
         if "package:" + app in sh("pm", "list", "packages", app).split():
             sh("pm", "uninstall", app)
-        left = sh("ls /data/local/tmp/u2.* 2>/dev/null; "
-                  "pm list packages " + app + "; echo checked").split()
     except (OSError, subprocess.SubprocessError):
         return False
-    return left == ["checked"]
+    return u2_phone_state(serial) == "none"
 
 
 def series(cfg):
