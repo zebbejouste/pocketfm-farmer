@@ -30,6 +30,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -39,20 +40,69 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FROZEN = bool(getattr(sys, "frozen", False))
 
 
+DATA_NAME = "PocketFMFarmer-data"
+
+
+def _app_data_dir():
+    """The per-user folder: used by versions before the data folder moved
+    beside the exe, and still where the exe's own folder is read-only."""
+    if os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+    else:
+        base = (os.environ.get("XDG_DATA_HOME")
+                or os.path.join(os.path.expanduser("~"), ".local", "share"))
+    return os.path.join(base, "PocketFMFarmer")
+
+
+def _adopt_old_data(old, new):
+    """Move the files an earlier version left in `old` to `new`. Only files
+    this program makes; config.json goes last, so an interrupted move is
+    picked up at the next start."""
+    if (os.path.exists(os.path.join(new, "config.json"))
+            or not os.path.exists(os.path.join(old, "config.json"))):
+        return
+    try:
+        names = [n for n in os.listdir(old) if n == "state.json"
+                 or re.fullmatch(r"progress-[0-9a-fA-F]+\.json", n)]
+        logs = os.path.join(old, "logs")
+        if os.path.isdir(logs):
+            os.makedirs(os.path.join(new, "logs"), exist_ok=True)
+            names += [os.path.join("logs", n) for n in os.listdir(logs)]
+        for n in names + ["config.json"]:
+            if not os.path.exists(os.path.join(new, n)):
+                shutil.move(os.path.join(old, n), os.path.join(new, n))
+        # leftovers without value; then the folder, if nothing else is in it
+        shutil.rmtree(os.path.join(old, ".cache"), ignore_errors=True)
+        lock = os.path.join(old, ".watcher.lock")
+        if os.path.exists(lock):
+            os.remove(lock)
+        if os.path.isdir(logs):
+            os.rmdir(logs)
+        os.rmdir(old)
+    except OSError:
+        pass
+
+
 def _data_dir():
     """Where user data lives (config.json, state.json, logs/, .cache/).
-    Dev checkout: next to the code. Frozen exe: the per-user app-data dir,
-    so moving or updating the exe never loses settings."""
-    if FROZEN:
-        if os.name == "nt":
-            base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-        else:
-            base = (os.environ.get("XDG_DATA_HOME")
-                    or os.path.join(os.path.expanduser("~"), ".local", "share"))
-        d = os.path.join(base, "PocketFMFarmer")
+    Dev checkout: next to the code. Frozen exe: a folder beside the exe, so
+    everything stays together; the per-user folder if that is read-only."""
+    if not FROZEN:
+        return HERE
+    old = _app_data_dir()
+    d = os.path.join(os.path.dirname(os.path.abspath(sys.executable)),
+                     DATA_NAME)
+    try:
         os.makedirs(d, exist_ok=True)
-        return d
-    return HERE
+        probe = os.path.join(d, ".write-test-%d" % os.getpid())
+        with open(probe, "w"):
+            pass
+        os.remove(probe)
+    except OSError:
+        os.makedirs(old, exist_ok=True)
+        return old
+    _adopt_old_data(old, d)
+    return d
 
 
 DATA_DIR = _data_dir()
@@ -175,6 +225,59 @@ def remember_show(cfg, show_hash, title):
     rest = [(h, t) for h, t in saved_shows(cfg) if h != show_hash]
     cfg["library"]["shows"] = [{"show_hash": h, "title": t}
                                for h, t in [(show_hash, title)] + rest]
+
+
+def _progress_path(show_hash):
+    return os.path.join(DATA_DIR, "progress-%s.json" % show_hash)
+
+
+def switch_progress(old, new, wall=None):
+    """Put the watcher's checkpoint of series `old` away and bring back the
+    one of `new`. Only what belongs to the series is kept: the last unlocked
+    episode, the ad rounds and the time of the last unlock. `wall` is a fresh
+    reading, which wins. -> the restored checkpoint ({} if none)."""
+    if not new or old == new:
+        return {}
+    state = os.path.join(DATA_DIR, "state.json")
+    keep = ("wall_season", "wall_ep", "chains", "unlocked_at")
+
+    def read(path):
+        try:
+            with open(path, encoding="utf-8") as f:
+                d = json.load(f)
+            return {k: d[k] for k in keep if k in d}
+        except (OSError, ValueError, TypeError):
+            return {}
+
+    def write(path, d):
+        with open(path + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        os.replace(path + ".tmp", path)
+
+    now = read(state)
+    if old and now.get("wall_ep") is not None:
+        write(_progress_path(old), now)
+    back = read(_progress_path(new))
+    if back and wall:
+        back["wall_season"], back["wall_ep"] = wall
+    if back:
+        write(state, back)
+    elif os.path.exists(state):
+        os.remove(state)
+    return back
+
+
+def reset_series():
+    """Forget every series and all progress, e.g. for another PocketFM
+    account. The phone connection, the options and the logs stay."""
+    for n in os.listdir(DATA_DIR):
+        if n == "state.json" or re.fullmatch(
+                r"progress-[0-9a-fA-F]+\.json", n):
+            os.remove(os.path.join(DATA_DIR, n))
+    cfg = load()
+    for section in ("series", "library"):
+        cfg[section] = json.loads(json.dumps(_DEFAULTS[section]))
+    save(cfg)
 
 
 def option(cfg, name):

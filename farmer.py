@@ -32,7 +32,6 @@ import config
 SERVICE_NAME = "pocketfm-farmer"
 CACHE = os.path.join(HERE, ".cache")
 LOGS = os.path.join(HERE, "logs")
-STATE_PATH = os.path.join(HERE, "state.json")
 PIDFILE = os.path.join(HERE, ".supervisor.pid")
 UNIT_PATH = os.path.expanduser(f"~/.config/systemd/user/{SERVICE_NAME}.service")
 
@@ -253,9 +252,10 @@ def _save_series(cfg, serial, show_hash, title):
     wall = _set_wall(serial, show_hash)
     cfg["series"]["wall_season"] = wall[0] if wall else None
     cfg["series"]["wall_ep"] = wall[1] if wall else None
-    if old and old != show_hash and os.path.exists(STATE_PATH):
-        os.remove(STATE_PATH)  # stale checkpoint of the previous series
+    back = config.switch_progress(old, show_hash, wall)
     config.save(cfg)
+    if not wall and back.get("wall_ep") is not None:
+        wall = back.get("wall_season") or 0, back["wall_ep"]
     say()
     say(f"series saved: {title!r}  (show {show_hash})")
     if wall:

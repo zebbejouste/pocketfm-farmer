@@ -572,6 +572,11 @@ class App:
                    command=self._btn_doctor).pack(side="left", padx=2)
         ttk.Button(row6, text="Open logs folder",
                    command=self._btn_open_logs).pack(side="left", padx=6)
+        btn_reset = ttk.Button(row6, text="Reset ...",
+                               command=self._btn_reset)
+        btn_reset.pack(side="right", padx=2)
+        Tooltip(btn_reset, "Start over, for example with another PocketFM "
+                "account. Forgets your series and progress; asks first.")
 
     def _load_config_into_ui(self):
         cfg = config.load()
@@ -1272,7 +1277,7 @@ class App:
                         "Pick a series from the list first. If it is empty, "
                         "paste a series link below it."))
             return
-        self._use_show(sid)
+        self._use_show(sid, from_list=True)
 
     def _btn_use_url(self):
         raw = self.url_entry.get().strip()
@@ -1284,22 +1289,27 @@ class App:
             return
         self._use_show(sid)
 
-    def _use_show(self, show_hash):
+    def _use_show(self, show_hash, from_list=False):
         if self.sup_thread and self.sup_thread.is_alive():
             # the running farmer would go on with the previous series
             messagebox.showwarning("Farming is running",
                                    "Press Stop first, then switch series.",
                                    parent=self.root)
             return
-        self._thread(lambda: self._open_and_confirm(show_hash))
+        self._thread(lambda: self._open_and_confirm(show_hash, from_list))
 
-    def _open_and_confirm(self, show_hash):
+    def _open_and_confirm(self, show_hash, from_list=False):
         cfg = config.load()
         serial = config.pick_serial(cfg)
         if not serial:
             self.q.put(("err", "No phone",
                         "Connect the phone first (step 1)."))
             return
+        if from_list:  # set up before: nothing to ask or look up
+            title = dict(config.saved_shows(cfg)).get(show_hash)
+            if title:
+                self._save_series(serial, show_hash, title)
+                return
         self._log("opening the series page on the phone to read its "
                   "title ...")
         open_deeplink(serial, config.deeplink_for(show_hash))
@@ -1352,9 +1362,10 @@ class App:
         cfg["series"]["deeplink"] = ""  # derived from show_hash by config.py
         cfg["series"]["wall_season"] = wall[0] if wall else None
         cfg["series"]["wall_ep"] = wall[1] if wall else None
-        if old and old != show_hash and os.path.exists(STATE_PATH):
-            os.remove(STATE_PATH)  # stale checkpoint of the previous series
+        back = config.switch_progress(old, show_hash, wall)
         config.save(cfg)
+        if not wall and back.get("wall_ep") is not None:
+            wall = back.get("wall_season") or 0, back["wall_ep"]
         self.var_series.set("series: " + title)
         self.q.put(("series_saved", old != show_hash))
         self._event("series saved: %r (show %s)" % (title, show_hash))
@@ -1512,6 +1523,38 @@ class App:
                     if s["title"] and s["show_hash"] else
                     "[FAIL] series NOT configured (step 2)")
         self._event("health check done")
+
+    def _btn_reset(self):
+        if self.sup_thread and self.sup_thread.is_alive():
+            messagebox.showwarning("Farming is running",
+                                   "Press Stop first, then reset.",
+                                   parent=self.root)
+            return
+        if not messagebox.askyesno(
+                "Start over?",
+                "This clears, in this program:\n"
+                "  •  the list of series\n"
+                "  •  the progress of every series (wall, chains, last "
+                "unlock)\n"
+                "  •  the wait for PocketFM's daily ad limit\n\n"
+                "Your phone connection, options and logs stay, and nothing "
+                "changes in your PocketFM account.\n\n"
+                "This cannot be undone. Start over?",
+                icon="warning", default="no", parent=self.root):
+            return
+        try:
+            config.reset_series()
+        except OSError as e:
+            messagebox.showerror("Could not reset",
+                                 "Some files could not be cleared:\n%s" % e,
+                                 parent=self.root)
+            return
+        self.shows = []
+        self.url_entry.delete(0, "end")
+        self.var_series.set("series: not set")
+        self._series_saved(True)
+        self._event("reset done — signed in to the right account in the "
+                    "PocketFM app? Then add a series in step 2")
 
     def _btn_open_logs(self):
         try:

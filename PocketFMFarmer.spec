@@ -6,8 +6,8 @@
 # The adb/ folder (adb.exe + its DLLs, from Google's platform-tools) must
 # exist at build time — build-windows.bat and the GitHub workflow create it
 # by downloading platform-tools fresh. Nothing personal is ever bundled:
-# config.json / state.json / logs live in %LOCALAPPDATA%\PocketFMFarmer on
-# the user's machine, not in the exe.
+# config.json / state.json / logs live in PocketFMFarmer-data next to the exe
+# on the user's machine, not in the exe.
 
 from PyInstaller.utils.hooks import collect_data_files, copy_metadata
 

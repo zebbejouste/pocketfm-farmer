@@ -1,5 +1,7 @@
 config.json
 state.json
+progress-*.json
+PocketFMFarmer-data/
 logs/
 .cache/
 *.lock

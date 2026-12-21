@@ -44,8 +44,8 @@ The workflow also fires automatically on any `v*` git tag.
   them as hidden workers (`PocketFMFarmer.exe --worker <name>`)
 - `adb/` — Google's `adb.exe` (+ DLLs), downloaded at build time
 - **Nothing personal**: user settings (`config.json`), progress
-  (`state.json`) and logs are created on the user's machine under
-  `%LOCALAPPDATA%\PocketFMFarmer`, never baked into the exe.
+  (`state.json`) and logs are created on the user's machine in
+  `PocketFMFarmer-data` next to the exe, never baked into it.
 
 ## Notes
 

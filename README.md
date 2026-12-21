@@ -160,7 +160,7 @@ No. It waits for the limit to reset.
 ## Remove everything
 
 1. Press **Stop**. If you used Faster control, press **Remove uiautomator2 from phone**.
-2. **Windows:** delete `PocketFMFarmer.exe` and the folder `%LOCALAPPDATA%\PocketFMFarmer`.
+2. **Windows:** delete `PocketFMFarmer.exe` and the folder `PocketFMFarmer-data` next to it.
    **Linux:** run `python3 farmer.py uninstall-service`, then delete the project folder.
 3. On the phone, undo what **Connect** changed: turn off **Stay awake** in Developer options, and set your usual **Screen timeout** in Display settings.
 4. Turn off **USB debugging**, and turn your screen lock back on.

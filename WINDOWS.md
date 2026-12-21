@@ -37,8 +37,9 @@ needs to be installed on the computer.
 
 ## Step 2 — Start the program
 
-1. Put `PocketFMFarmer.exe` somewhere easy (e.g. your Desktop) and
-   **double-click it**.
+1. Put `PocketFMFarmer.exe` in a folder of its own somewhere easy (e.g. on
+   your Desktop) and **double-click it**. It keeps its settings and logs in
+   that folder.
 2. **If Windows shows a blue "Windows protected your PC" box:** click
    **More info → Run anyway**. (The program isn't paid for with a digital
    signature, so Windows warns the first time. It's safe — it only talks to
@@ -73,10 +74,11 @@ Under **2 · Series to farm**:
   **Options**, open your series once in the PocketFM app, then press **Read
   phone list**, pick your series from the dropdown, press **Use selected**.
 
-Either way the program opens the series page on the phone and asks you to
+For a new series the program opens its page on the phone and asks you to
 **confirm the title** — check it's the right series (you can correct it).
-The series then stays in the dropdown, so you can switch back to it later with
-**Use selected**. Then press the big **▶ Start farming** button.
+The series then stays in the dropdown. To switch back to it later, press
+**Stop**, pick it and press **Use selected**: there are no more questions, and
+the program remembers how far it was. Then press the big **▶ Start farming** button.
 
 Rest the mouse on **phone**, **series**, **wall**, **chains** or **last
 unlock** at the top of the window to see what it means.
@@ -126,9 +128,23 @@ If farming is already running, press Stop, then Start, after changing
 
 ## Where things are stored
 
-Your settings, progress and logs live in
-`%LOCALAPPDATA%\PocketFMFarmer` (press **Open logs folder** to see them).
-Moving or updating the exe never loses your settings.
+Your settings, progress and logs live in the folder `PocketFMFarmer-data`,
+which the program makes next to `PocketFMFarmer.exe` (press **Open logs
+folder** to see the logs).
+
+- **Moving the program:** close it, then move the exe and that folder together.
+- **Updating:** replace the exe and leave the folder where it is.
+- If the exe is in a place Windows does not let it write to, such as
+  `Program Files`, the files go to `%LOCALAPPDATA%\PocketFMFarmer` instead.
+
+Files from an earlier version are moved out of `%LOCALAPPDATA%` by themselves
+the first time you open this one.
+
+## Using another PocketFM account
+
+Sign in to the other account in the PocketFM app, then press **Reset ...** at
+the bottom right of the window. It clears the series list and all progress, so
+you can add your series again. Your phone connection and options stay.
 
 ## Privacy
 
