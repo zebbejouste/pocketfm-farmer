@@ -390,7 +390,12 @@ def phone_wifi_ip(serial):
     return m.group(1) if m else None
 
 
-# What the "Use root" option turns on, for its tooltip and messages
+# What each option turns on, for its tooltip and messages
+U2_FEATURES = (
+    "· Screen reads in a fraction of a second instead of several seconds, "
+    "and direct taps\n"
+    "· Looking for close buttons inside an ad's web page too\n"
+    "· The 'Last unlocked' shortcut on phones of every screen size")
 ROOT_FEATURES = (
     "· Read phone list: adds the series you have opened in the PocketFM app\n"
     "· Choosing a series: finds right away where your unlocked episodes end\n"
@@ -563,11 +568,16 @@ class App:
         f_opt.pack(fill="x", **pad)
         self.var_u2 = tk.BooleanVar(value=False)
         self.var_root = tk.BooleanVar(value=False)
-        ttk.Checkbutton(
+        cb = ttk.Checkbutton(
             f_opt, variable=self.var_u2, command=self._toggle_u2,
-            text="Faster control — uses the uiautomator2 script on the phone; "
-                 "without it, farming uses the slower normal control"
-            ).pack(anchor="w", padx=8, pady=(4, 0))
+            text="Faster control — reads and taps the screen faster, and "
+                 "finds more ad close buttons (uiautomator2 script)")
+        cb.pack(anchor="w", padx=8, pady=(4, 0))
+        Tooltip(cb, "Uses the uiautomator2 script on the phone: one file of "
+                "about 4 MB, not an app, and no root needed. It turns on:\n"
+                + U2_FEATURES + "\n\nWithout it, farming still works, with "
+                "the slower normal control. If it stops working while "
+                "farming, it is tried again every 10 minutes.")
         row7 = ttk.Frame(f_opt)
         row7.pack(fill="x", padx=(28, 8), pady=(0, 4))
         self.btn_install_u2 = ttk.Button(
@@ -583,11 +593,13 @@ class App:
                   foreground="#666").pack(side="left", padx=4)
         cb = ttk.Checkbutton(
             f_opt, variable=self.var_root, command=self._toggle_root,
-            text="Use root — rooted phones only; reads PocketFM's saved "
-                 "episode list")
+            text="Use root — rooted phones only; reads PocketFM's saved lists "
+                 "to add series and find your last unlocked episode")
         cb.pack(anchor="w", padx=8, pady=(0, 6))
-        Tooltip(cb, "Rooted phones only. It only reads, and never changes "
-                "anything in PocketFM. It turns on:\n" + ROOT_FEATURES)
+        Tooltip(cb, "Reads PocketFM's saved lists on a rooted phone. It only "
+                "reads, and never changes anything in PocketFM. It turns on:\n"
+                + ROOT_FEATURES + "\n\nWithout it, farming still works: it "
+                "finds your last unlocked episode on screen instead.")
 
         # log + buttons
         f_log = ttk.LabelFrame(self.root, text="Activity")
