@@ -45,7 +45,7 @@ The workflow also fires automatically on any `v*` git tag.
 - `adb/` — Google's `adb.exe` (+ DLLs), downloaded at build time
 - **Nothing personal**: user settings (`config.json`), progress
   (`state.json`) and logs are created on the user's machine in
-  `PocketFMFarmer-data` next to the exe, never baked into it.
+  `PocketFMFarmer-data` next to the exe or Mac app, never baked into it.
 
 ## Mac: the .dmg
 

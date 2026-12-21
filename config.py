@@ -87,19 +87,18 @@ def _adopt_old_data(old, new):
 
 def _data_dir():
     """Where user data lives (config.json, state.json, logs/, .cache/).
-    Dev checkout: next to the code. Frozen exe: a folder beside the exe, so
-    everything stays together; the per-user folder if that is read-only, and
-    always for the Mac app."""
+    Dev checkout: next to the code. Frozen exe or Mac app: a folder beside
+    it, so everything stays together; the per-user folder if that place is
+    read-only (such as the .dmg)."""
     if not FROZEN:
         return HERE
     old = _app_data_dir()
+    program = os.path.abspath(sys.executable)
     if sys.platform == "darwin":
-        # Beside the program would be inside the app: updating it would
-        # delete the data, and writing there breaks the app's signature.
-        os.makedirs(old, exist_ok=True)
-        return old
-    d = os.path.join(os.path.dirname(os.path.abspath(sys.executable)),
-                     DATA_NAME)
+        # X.app/Contents/MacOS/program -> X.app. Never inside the app:
+        # updating it would delete the data.
+        program = os.path.dirname(os.path.dirname(os.path.dirname(program)))
+    d = os.path.join(os.path.dirname(program), DATA_NAME)
     try:
         os.makedirs(d, exist_ok=True)
         probe = os.path.join(d, ".write-test-%d" % os.getpid())

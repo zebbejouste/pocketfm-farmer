@@ -34,8 +34,21 @@ APP="dist/PocketFM Farmer.app"
 [ $? = 2 ] || fail "the finished app does not start."
 
 echo "[4/4] The .dmg ..."
+# The app comes in a folder, because it keeps its data beside itself.
+FOLDER="build/dmg/PocketFM Farmer"
 rm -rf build/dmg "$DMG"
-mkdir -p build/dmg && cp -R "$APP" build/dmg/ &&
+mkdir -p "$FOLDER" && cp -R "$APP" "$FOLDER/" &&
+    cat > "build/dmg/Read me.txt" <<'EOF' &&
+FIRST TIME
+Drag the folder "PocketFM Farmer" onto Applications, then open the app in it.
+
+UPDATING
+Quit the app. Open the folder "PocketFM Farmer" here and the one in
+Applications. Drag only the app from here to there, and choose Replace.
+
+Don't replace the whole folder: your settings and progress are in it, in
+"PocketFMFarmer-data".
+EOF
     ln -s /Applications build/dmg/Applications &&
     hdiutil create -volname "PocketFM Farmer" -srcfolder build/dmg -ov \
         -format UDZO "$DMG" || fail "could not make the .dmg."
