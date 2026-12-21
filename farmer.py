@@ -80,7 +80,7 @@ def pocketfm_installed(serial):
 def device_tuning(serial):
     """Keep the screen awake while charging and raise the sleep timeout.
     Best effort: some ROMs hide these settings."""
-    for args in (["settings", "put", "global", "stay_on_while_plug_in", "3"],
+    for args in (["settings", "put", "global", "stay_on_while_plugged_in", "3"],
                  ["settings", "put", "system", "screen_off_timeout", "1800000"]):
         try:
             _adb(serial, "shell", *args, timeout=15)
@@ -604,9 +604,9 @@ def cmd_doctor(a):
         line(pocketfm_installed(serial), "PocketFM installed on the phone")
         try:
             r = _adb(serial, "shell", "settings", "get", "global",
-                     "stay_on_while_plug_in", timeout=15)
+                     "stay_on_while_plugged_in", timeout=15)
             v = (r.stdout or "").strip()
-            line(v == "3", f"stay_on_while_plug_in={v or '?'} (want 3; "
+            line(v == "3", f"stay_on_while_plugged_in={v or '?'} (want 3; "
                            "farmer.py connect sets it)")
             r = _adb(serial, "shell", "settings", "get", "system",
                      "screen_off_timeout", timeout=15)

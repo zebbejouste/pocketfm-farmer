@@ -76,6 +76,7 @@ OVERLAY_MARKERS = (
     "pubmatic.sdk", "unity3d.ads", "facebook.ads.AudienceNetwork",
     "chartboost.sdk", "InneractiveFullscreenAdActivity",
     "moloco", "LandingStyleable", "mbridge", "mintegral", "pubnative",
+    "sg.bigo.ads",
 )
 
 # Two live CTA variants: "Unlock N free episodes with M more ads" and
@@ -121,7 +122,9 @@ def dump(retries=3):
     if U2.ok:
         try:
             xml = U2.dump()
-            if len(xml) > 5000:
+            # Ad screens are often tiny. Don't second-guess them with adb:
+            # its dump cannot run while the u2 helper does.
+            if "<node" in xml:
                 return xml
         except Exception:
             U2.ok = False

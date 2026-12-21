@@ -13,6 +13,7 @@ from this folder in a dev checkout).
 """
 import os
 import runpy
+import subprocess
 import sys
 import time
 import traceback
@@ -40,6 +41,20 @@ def _setup_streams():
             sys.stdout = _NullStream()
         if sys.stderr is None:
             sys.stderr = _NullStream()
+
+
+def _hide_console_windows():
+    """The exe has no console, so Windows would open a new black window for
+    every adb command. Make "no window" the default for all of them."""
+    if os.name != "nt" or not getattr(sys, "frozen", False):
+        return
+
+    class QuietPopen(subprocess.Popen):
+        def __init__(self, *args, creationflags=0, **kw):
+            super().__init__(*args, creationflags=creationflags
+                             | subprocess.CREATE_NO_WINDOW, **kw)
+
+    subprocess.Popen = QuietPopen
 
 
 def _bundle_adb_on_path():
@@ -93,6 +108,7 @@ def _worker(name, argv):
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     _setup_streams()
+    _hide_console_windows()
     _bundle_adb_on_path()
     if argv and argv[0] == "--worker":
         if len(argv) < 2 or argv[1] not in WORKERS:

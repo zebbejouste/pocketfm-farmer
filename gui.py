@@ -76,7 +76,7 @@ def pocketfm_installed(serial):
 def device_tuning(serial):
     """Keep the screen awake while charging; raise the sleep timeout.
     Best effort: some ROMs hide these settings."""
-    for args in (["settings", "put", "global", "stay_on_while_plug_in", "3"],
+    for args in (["settings", "put", "global", "stay_on_while_plugged_in", "3"],
                  ["settings", "put", "system", "screen_off_timeout", "1800000"]):
         try:
             _adb(serial, "shell", *args, timeout=15)
