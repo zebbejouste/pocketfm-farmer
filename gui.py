@@ -390,6 +390,14 @@ def phone_wifi_ip(serial):
     return m.group(1) if m else None
 
 
+# What the "Use root" option turns on, for its tooltip and messages
+ROOT_FEATURES = (
+    "· Read phone list: adds the series you have opened in the PocketFM app\n"
+    "· Choosing a series: finds right away where your unlocked episodes end\n"
+    "· While farming: checks that again every 15 minutes, so it looks for "
+    "the next episode in the right place")
+
+
 # ------------------------------------------------------------------ the app
 
 class App:
@@ -573,10 +581,13 @@ class App:
         self.var_u2_phone = tk.StringVar(value="checking the phone ...")
         ttk.Label(row7, textvariable=self.var_u2_phone,
                   foreground="#666").pack(side="left", padx=4)
-        ttk.Checkbutton(
+        cb = ttk.Checkbutton(
             f_opt, variable=self.var_root, command=self._toggle_root,
             text="Use root — rooted phones only; reads PocketFM's saved "
-                 "episode list").pack(anchor="w", padx=8, pady=(0, 6))
+                 "episode list")
+        cb.pack(anchor="w", padx=8, pady=(0, 6))
+        Tooltip(cb, "Rooted phones only. It only reads, and never changes "
+                "anything in PocketFM. It turns on:\n" + ROOT_FEATURES)
 
         # log + buttons
         f_log = ttk.LabelFrame(self.root, text="Activity")
@@ -1206,9 +1217,12 @@ class App:
     def _toggle_root(self):
         on = self.var_root.get()
         config.set_option("root", on)
-        self._event("root: %s" % ("on" if on else "off"))
+        self._event("root: %s%s" % ("on" if on else "off", self._restart_hint()))
         if on:
             self._thread(self._check_root)
+        else:
+            self._event("without root, 'Read phone list' does not work, and "
+                        "the farmer finds your last unlocked episode on screen")
 
     def _restart_hint(self):
         running = self.sup_thread and self.sup_thread.is_alive()
@@ -1216,20 +1230,30 @@ class App:
 
     def _check_root(self):
         serial = config.pick_serial(config.load())
+        restart = ("\n\nFarming is running: press Stop, then Start, to use "
+                   "it." if self._restart_hint() else "")
         if not serial:
             self._log("root will be checked once a phone is connected "
                       "(Check health)")
+            self.q.put(("info", "Use root is on",
+                        "Root turns on:\n" + ROOT_FEATURES + "\n\nIt will "
+                        "be checked once a phone is connected (Check health)."
+                        + restart))
             return
         self._log("asking the phone for root — if it shows a prompt, "
                   "allow it ...")
         if root_granted(serial):
             self._log("root works")
+            self.q.put(("info", "Root works",
+                        "Root is now on. It turns on:\n" + ROOT_FEATURES
+                        + restart))
         else:
             self.q.put(("warn", "No root access",
                         "The phone did not give root access.\n\n"
                         "· The phone must be rooted (e.g. with Magisk)\n"
                         "· In its root app, allow 'Shell' (com.android.shell)"
-                        "\n\nFarming still works without root."))
+                        "\n\nUntil it does, these stay off:\n" + ROOT_FEATURES
+                        + "\n\nFarming still works without root."))
 
     # ---- series panel
 
