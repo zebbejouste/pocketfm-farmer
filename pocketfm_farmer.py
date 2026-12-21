@@ -110,6 +110,10 @@ def main(argv=None):
     _setup_streams()
     _hide_console_windows()
     _bundle_adb_on_path()
+    if argv and argv[0] == "--version":
+        from version import VERSION
+        print("PocketFM Farmer " + VERSION)
+        return 0
     if argv and argv[0] == "--worker":
         if len(argv) < 2 or argv[1] not in WORKERS:
             sys.stderr.write(

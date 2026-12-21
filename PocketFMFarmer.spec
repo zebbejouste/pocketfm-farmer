@@ -11,7 +11,10 @@
 # config.json / state.json / logs live in PocketFMFarmer-data next to the exe
 # on the user's machine, not in the exe.
 
+import os
 import sys
+
+exec(open(os.path.join(SPECPATH, 'version.py'), encoding='utf-8').read())  # VERSION
 
 from PyInstaller.utils.hooks import collect_data_files, copy_metadata
 
@@ -44,7 +47,7 @@ a = Analysis(
     # The worker scripts are bundled as datas and run via runpy.run_path, so
     # PyInstaller never sees their imports on its own. Listing them here makes
     # it scan them; the stdlib modules only they use are named explicitly too.
-    hiddenimports=['gui', 'config', 'devui',
+    hiddenimports=['gui', 'config', 'devui', 'version',
                    'adwatch', 'keeper', 'edge_scan',
                    'uiautomator2', 'websocket',
                    'logging.handlers', 'xml.etree.ElementTree',
@@ -58,6 +61,21 @@ a = Analysis(
 )
 
 pyz = PYZ(a.pure)
+
+# Windows: shown in the file's Properties, under Details
+WIN_VERSION = None
+if WINDOWS:
+    from PyInstaller.utils.win32 import versioninfo as vi
+    nums = tuple((list(map(int, VERSION.split('.'))) + [0, 0, 0, 0])[:4])
+    WIN_VERSION = vi.VSVersionInfo(
+        ffi=vi.FixedFileInfo(filevers=nums, prodvers=nums),
+        kids=[vi.StringFileInfo([vi.StringTable('040904B0', [
+                  vi.StringStruct('FileDescription', 'PocketFM Farmer'),
+                  vi.StringStruct('ProductName', 'PocketFM Farmer'),
+                  vi.StringStruct('FileVersion', VERSION),
+                  vi.StringStruct('ProductVersion', VERSION),
+                  vi.StringStruct('OriginalFilename', 'PocketFMFarmer.exe')])]),
+              vi.VarFileInfo([vi.VarStruct('Translation', [1033, 1200])])])
 
 exe = EXE(
     pyz,
@@ -79,6 +97,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    version=WIN_VERSION,
 )
 
 if MAC:
@@ -87,5 +106,7 @@ if MAC:
         name='PocketFM Farmer.app',
         icon=None,
         bundle_identifier='local.pocketfm-farmer',
-        info_plist={'NSHighResolutionCapable': True},
+        version=VERSION,
+        info_plist={'NSHighResolutionCapable': True,
+                    'CFBundleVersion': VERSION},
     )

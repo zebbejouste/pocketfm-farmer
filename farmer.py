@@ -28,6 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in os.sys.path:
     os.sys.path.insert(0, HERE)
 import config
+from version import VERSION
 
 SERVICE_NAME = "pocketfm-farmer"
 CACHE = os.path.join(HERE, ".cache")
@@ -791,6 +792,7 @@ def main():
     ap = argparse.ArgumentParser(
         description="PocketFM ad farmer — drive a signed-in phone over ADB.",
         epilog="flow: connect → series → run (or install-service for 24/7)")
+    ap.add_argument("--version", action="version", version="PocketFM Farmer " + VERSION)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("connect", help="pair with the phone and save the device")

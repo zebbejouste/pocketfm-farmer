@@ -6,13 +6,26 @@ on:
     tags: ['v*']
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag matches version.py
+        run: |
+          v=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' version.py)
+          echo "tag $GITHUB_REF_NAME, version.py $v"
+          [ "$GITHUB_REF_NAME" = "v$v" ]
+
   windows:
+    needs: version
     uses: ./.github/workflows/build-windows.yml
 
   mac:
+    needs: version
     uses: ./.github/workflows/build-mac.yml
 
   ubuntu:
+    needs: version
     uses: ./.github/workflows/build-linux.yml
 
   release:

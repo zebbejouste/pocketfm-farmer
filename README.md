@@ -245,5 +245,6 @@ The program controls the phone with `adb`, Google's standard Android tool. It re
 | `edge_scan.py` | Finds your last unlocked episode from PocketFM's saved list (needs root) |
 | `devui.py` | Faster control through uiautomator2 |
 | `config.py` | Settings; see `config.example.json` |
+| `version.py` | The version number |
 
 To build the Windows app yourself, see [BUILDING.md](BUILDING.md).

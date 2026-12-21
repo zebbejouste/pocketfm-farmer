@@ -24,6 +24,7 @@ sys_path = os.path.dirname(os.path.abspath(__file__))
 if sys_path not in os.sys.path:
     os.sys.path.insert(0, sys_path)
 import config
+from version import VERSION
 import devui
 
 CFG = config.load()
@@ -1282,7 +1283,7 @@ def hunt_series(xml):
 
 # ---------------------------------------------------------------- main loop
 
-log("=== watcher started (state machine v2) ===")
+log(f"=== watcher started (PocketFM Farmer {VERSION}) ===")
 log(f"faster control (uiautomator2): {U2.status}; "
     f"root: {'on' if config.option(CFG, 'root') else 'off'}")
 log(f"resumed checkpoint: {CKPT}")

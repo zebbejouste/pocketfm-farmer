@@ -24,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import config
+from version import VERSION
 
 PKG = config.PKG
 ROUTING_ACT = config.ROUTING_ACT
@@ -394,7 +395,7 @@ def phone_wifi_ip(serial):
 class App:
     def __init__(self, root):
         self.root = root
-        root.title("PocketFM Farmer")
+        root.title("PocketFM Farmer " + VERSION)
         if sys.platform.startswith("linux"):
             ttk.Style(root).theme_use("clam")  # Tk's default there is dated
             for name in ("TkDefaultFont", "TkTextFont", "TkFixedFont"):
@@ -1511,7 +1512,7 @@ class App:
         self._thread(self._doctor_flow)
 
     def _doctor_flow(self):
-        self._event("health check ...")
+        self._event("health check (PocketFM Farmer %s) ..." % VERSION)
         adb_ok = bool(shutil.which("adb")) or (
             config.FROZEN and os.path.exists(
                 os.path.join(getattr(sys, "_MEIPASS", ""), "adb", "adb.exe")))
