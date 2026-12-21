@@ -38,7 +38,7 @@ def ui_font(size, weight="normal"):
     """The system's normal font in another size. Linux does not take
     "TkDefaultFont" as a family name, so its real family is looked up."""
     if sys.platform == "darwin":
-        size = round(size * 4 / 3)  # a point is one pixel there
+        size = -round(size * 4 / 3)  # pixels: points differ between Tk versions
     return (tkfont.nametofont("TkDefaultFont").actual("family"), size, weight)
 
 
@@ -443,6 +443,7 @@ class App:
         self.var_wall = tk.StringVar(value="wall: ?")
         self.var_chains = tk.StringVar(value="chains: 0")
         self.var_unlock = tk.StringVar(value="last unlock: —")
+        self._min_width = 720
         lb = ttk.Label(bar, textvariable=self.var_state,
                        font=ui_font(12, "bold"))
         lb.pack(side="left")
@@ -602,7 +603,7 @@ class App:
         self.var_root.set(config.option(cfg, "root"))
         s = config.series(cfg)
         if s["title"]:
-            self.var_series.set("series: " + s["title"])
+            self._show_title(s["title"])
         self._refresh_show_list()
         serial = config.pick_serial(cfg)
         if serial:
@@ -679,6 +680,21 @@ class App:
         self.btn_start.configure(state="disabled" if running else "normal")
         self.btn_stop.configure(state="normal" if running else "disabled")
 
+    def _show_title(self, title):
+        """The series in the top row, short enough to leave room there."""
+        self.var_series.set("series: " + (
+            title if len(title) <= 24 else title[:23].rstrip() + "…"))
+
+    def _fit_width(self):
+        """The window can't be narrower than what it shows. The top row grows
+        while farming, so this is checked again and again."""
+        need = min(self.root.winfo_reqwidth(), self.root.winfo_screenwidth())
+        if need > self._min_width:
+            self._min_width = need
+            self.root.minsize(need, 640)
+            if self.root.winfo_width() < need:
+                self.root.geometry("%dx%d" % (need, self.root.winfo_height()))
+
     # ---- status polling
 
     def _poll_state(self):
@@ -701,6 +717,8 @@ class App:
                 self.var_state.set("FARMING · " + inner)
         except (OSError, ValueError):
             pass
+        self.root.update_idletasks()
+        self._fit_width()
         self.root.after(2000, self._poll_state)
 
     def _tail_logs(self):
@@ -1385,7 +1403,7 @@ class App:
         config.save(cfg)
         if not wall and back.get("wall_ep") is not None:
             wall = back.get("wall_season") or 0, back["wall_ep"]
-        self.var_series.set("series: " + title)
+        self._show_title(title)
         self.q.put(("series_saved", old != show_hash))
         self._event("series saved: %r (show %s)" % (title, show_hash))
         if wall:
