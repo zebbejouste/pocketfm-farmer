@@ -1,4 +1,8 @@
-**What's new in 1.3**
+**What's new in 1.4**
+
+- **The close-button finder is now called close-X** in the Activity log.
+
+**Also since 1.2**
 
 - **Start faster at the blue banner.** Before you press Start, open your series in the PocketFM app and scroll to the blue **"Unlock … episodes"** banner below your last unlocked episode. The farmer taps it right away instead of scrolling to find it, which could take a long time when many episodes are unlocked. The window shows this tip above **Start farming**.
 - **An ad that's already playing is left to finish.** Before, the farmer could cancel an ad you had started yourself. A stuck ad is still given up on after 4 minutes.
