@@ -1,0 +1,60 @@
+name: Build Ubuntu app
+
+on:
+  workflow_dispatch:
+  workflow_call:   # from release.yml
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: ubuntu:22.04   # it runs on this version and newer ones
+    steps:
+      - name: Install the build tools
+        run: |
+          apt-get update -q
+          apt-get install -yq --no-install-recommends python3-tk python3-venv \
+            libpython3-dev binutils curl unzip ca-certificates
+
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: bash build-linux.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PocketFMFarmer-ubuntu
+          path: dist/PocketFMFarmer-ubuntu.tar.gz
+          if-no-files-found: error
+
+  # Nothing the program needs is installed here, so it must bring it all.
+  check:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ['ubuntu:22.04', 'ubuntu:24.04', 'ubuntu:26.04', 'debian:12']
+    runs-on: ubuntu-latest
+    container: ${{ matrix.system }}
+    steps:
+      - name: Install a screen to open the window on
+        run: |
+          apt-get update -q
+          apt-get install -yq --no-install-recommends xvfb x11-utils
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: PocketFMFarmer-ubuntu
+
+      - name: Check that the window opens
+        run: |
+          if command -v python3 || command -v adb; then exit 1; fi
+          tar xzf PocketFMFarmer-ubuntu.tar.gz
+          Xvfb :7 -screen 0 1100x900x24 &
+          sleep 2
+          export DISPLAY=:7
+          PocketFMFarmer/PocketFMFarmer &
+          for i in $(seq 30); do
+            sleep 1
+            if xwininfo -root -tree | grep '"PocketFM Farmer"'; then exit 0; fi
+          done
+          exit 1

@@ -55,6 +55,14 @@ kind of chip. On GitHub, the workflow **Build Mac app** makes both.
 The app isn't signed by a paid Apple developer account, so macOS blocks it on
 other Macs until the user presses **Open Anyway** in Privacy & Security.
 
+## Ubuntu: the .tar.gz
+
+On Ubuntu, run `bash build-linux.sh`. It tells you which packages it needs, and
+makes `dist/PocketFMFarmer-ubuntu.tar.gz`: one program with Python, the window
+toolkit, adb and uiautomator2 inside. The program runs on the version of Ubuntu
+it was built on and newer ones, so GitHub's workflow **Build Ubuntu app** builds
+it on 22.04, then opens it on several systems where nothing else is installed.
+
 ## Notes
 
 - The exe is **not code-signed**, so Windows SmartScreen shows "Windows
@@ -66,6 +74,6 @@ other Macs until the user presses **Open Anyway** in Privacy & Security.
 - For **public** distribution, check Google's Android SDK license terms for
   redistributing unmodified platform-tools; the build script always fetches
   them fresh from Google rather than committing binaries.
-- Linux/mac users don't need any of this — `PocketFMFarmer.sh`
+- Linux/mac users can also skip all of this — `PocketFMFarmer.sh`
   and `PocketFMFarmer.command` open the window straight from the source, and
   the CLI runs directly (README.md / START-HERE.md).

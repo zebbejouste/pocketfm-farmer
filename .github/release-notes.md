@@ -3,7 +3,9 @@
 | **Windows 10 or 11** | `PocketFMFarmer.exe` |
 | **Mac with an Apple chip** (M1 or newer) | `PocketFMFarmer-arm64.dmg` |
 | **Mac with an Intel chip** | `PocketFMFarmer-x86_64.dmg` |
-| **Ubuntu or Debian** | `PocketFMFarmer-ubuntu.tar.gz` |
+| **Ubuntu 22.04, Debian 12 or newer** | `PocketFMFarmer-ubuntu.tar.gz` |
+
+You don't need to install anything else.
 
 Not sure which Mac you have? Open the Apple menu → **About This Mac**.
 
@@ -11,9 +13,9 @@ Not sure which Mac you have? Open the Apple menu → **About This Mac**.
 
 - **Windows:** double-click the file. If you see "Windows protected your PC", click **More info → Run anyway**.
 - **Mac:** open the `.dmg`, drag the **PocketFM Farmer** folder onto Applications, and open the app in it. macOS blocks it the first time: open **System Settings → Privacy & Security** and press **Open Anyway**.
-- **Ubuntu:** unpack the file, open a terminal in the `PocketFMFarmer` folder, and run `bash PocketFMFarmer.sh`.
+- **Ubuntu:** unpack the file, put the `PocketFMFarmer` folder where you want to keep it, and double-click `PocketFMFarmer` in it. If nothing happens, open a terminal in that folder and run `./PocketFMFarmer`. After that, it's in your applications menu.
 
-The warnings appear because the program isn't signed with a paid certificate.
+The warnings on Windows and Mac appear because the program isn't signed with a paid certificate.
 
 **Updating:** quit the program first, then replace only the program. Keep the folder `PocketFMFarmer-data` beside it, which holds your settings and progress. On Ubuntu, unpack the new version over the old folder.
 

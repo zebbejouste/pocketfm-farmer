@@ -36,7 +36,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-# True when running inside the frozen Windows exe (PyInstaller).
+# True when running as the built program (PyInstaller): exe, Mac or Linux app.
 FROZEN = bool(getattr(sys, "frozen", False))
 
 
@@ -109,6 +109,11 @@ def _data_dir():
         os.makedirs(old, exist_ok=True)
         return old
     _adopt_old_data(old, d)
+    here = os.path.dirname(program)
+    if (sys.platform.startswith("linux")
+            and os.path.exists(os.path.join(here, "adwatch.py"))):
+        # Unpacked over version 1.0, which kept its data among its scripts
+        _adopt_old_data(here, d)
     return d
 
 

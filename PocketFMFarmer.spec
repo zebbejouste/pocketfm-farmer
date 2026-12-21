@@ -1,11 +1,12 @@
 # -*- mode: python ; coding: utf-8 -*-
-# PocketFMFarmer.spec — builds the single-file Windows GUI exe, and on a Mac
-# "PocketFM Farmer.app" (build-mac.command puts that in a .dmg).
+# PocketFMFarmer.spec — builds the single-file GUI program for Windows and
+# Linux (build-linux.sh packs that one), and on a Mac "PocketFM Farmer.app"
+# (build-mac.command puts that in a .dmg).
 #
 #   pyinstaller --noconfirm --clean PocketFMFarmer.spec
 #
 # The adb/ folder (adb.exe + its DLLs, from Google's platform-tools) must
-# exist at build time — build-windows.bat and the GitHub workflow create it
+# exist at build time — the build scripts and the GitHub workflows create it
 # by downloading platform-tools fresh. Nothing personal is ever bundled:
 # config.json / state.json / logs live in PocketFMFarmer-data next to the exe
 # on the user's machine, not in the exe.
@@ -16,11 +17,13 @@ from PyInstaller.utils.hooks import collect_data_files, copy_metadata
 
 MAC = sys.platform == 'darwin'
 
-# On a Mac adb has to go in as a program, so it is signed and may be run.
-binaries = [('adb/adb', 'adb')] if MAC else []
-datas = [] if MAC else [
+# On Mac and Linux adb has to go in as a program, so that it may be run (and
+# is signed, on a Mac).
+WINDOWS = sys.platform == 'win32'
+binaries = [] if WINDOWS else [('adb/adb', 'adb')]
+datas = [
     ('adb', 'adb'),          # bundled adb (+ AdbWinApi/AdbWinUsbApi DLLs)
-]
+] if WINDOWS else []
 datas += [
     ('adwatch.py', '.'),     # worker scripts, run via --worker (runpy)
     ('keeper.py', '.'),

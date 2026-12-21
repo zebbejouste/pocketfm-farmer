@@ -1605,7 +1605,15 @@ class App:
             elif sys.platform == "darwin":
                 subprocess.Popen(["open", LOGS_DIR])
             else:
-                subprocess.Popen(["xdg-open", LOGS_DIR])
+                # The built program points this at its own libraries, which
+                # the file manager must not use.
+                env = dict(os.environ)
+                own = env.pop("LD_LIBRARY_PATH_ORIG", None)
+                if config.FROZEN:
+                    env.pop("LD_LIBRARY_PATH", None)
+                    if own:
+                        env["LD_LIBRARY_PATH"] = own
+                subprocess.Popen(["xdg-open", LOGS_DIR], env=env)
         except OSError as e:
             self._event("could not open the logs folder: %r (%s)"
                         % (e, LOGS_DIR))
@@ -1632,6 +1640,37 @@ class App:
         self.root.destroy()
 
 
+def _add_menu_icon():
+    """Linux app: put it in the applications menu, and correct the entry when
+    the program was moved. TryExec hides it once the program is deleted."""
+    base = (os.environ.get("XDG_DATA_HOME")
+            or os.path.join(os.path.expanduser("~"), ".local", "share"))
+    path = os.path.join(base, "applications", "pocketfm-farmer.desktop")
+    program = os.path.abspath(sys.executable)
+    entry = ("[Desktop Entry]\n"
+             "Type=Application\n"
+             "Name=PocketFM Farmer\n"
+             "Comment=Unlock PocketFM episodes by watching the ads on your "
+             "phone\n"
+             'Exec="%s"\n'
+             "TryExec=%s\n"
+             "Icon=phone\n"
+             "Terminal=false\n"
+             "Categories=Utility;\n" % (program, program))
+    try:
+        try:
+            with open(path, encoding="utf-8") as f:
+                if f.read() == entry:
+                    return
+        except (OSError, ValueError):
+            pass
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(entry)
+    except OSError:
+        pass  # the program works without it
+
+
 def main():
     try:
         root = tk.Tk()
@@ -1639,6 +1678,8 @@ def main():
         sys.stderr.write("could not open a window: %s\n" % e)
         return 1
     App(root)
+    if sys.platform.startswith("linux") and config.FROZEN:
+        _add_menu_icon()
     if sys.platform == "darwin" and config.FROZEN:
         # An idle Mac would go to sleep and stop farming. Ends with this
         # program. (PocketFMFarmer.command does the same.)

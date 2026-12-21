@@ -58,19 +58,23 @@ There's a more detailed walkthrough in the [Windows guide](WINDOWS.md).
 
 ## Ubuntu: get started
 
-You get the same window as on Windows. Download `PocketFMFarmer-ubuntu.tar.gz` from the [latest release](../../releases/latest), open a terminal in the folder it's in, and run:
+You get the same window as on Windows, and you don't need to install Python or anything else. It runs on Ubuntu 22.04, Debian 12 and newer.
 
-```bash
-tar xzf PocketFMFarmer-ubuntu.tar.gz
-cd PocketFMFarmer
-bash PocketFMFarmer.sh
-```
+1. **Download** `PocketFMFarmer-ubuntu.tar.gz` from the [latest release](../../releases/latest) and unpack it (right-click → **Extract**).
+2. Put the `PocketFMFarmer` folder where you want to keep it, such as your home folder.
+3. Open the folder and double-click `PocketFMFarmer`. If nothing happens, right-click in the folder, choose **Open in Terminal** and run `./PocketFMFarmer`.
 
-The first start installs what's missing (`python3-tk`, `python3-venv` and `adb`; it may ask for your password), downloads the parts for Faster control into the folder, and adds **PocketFM Farmer** to your applications menu. After that, open it from the menu.
+The first start adds **PocketFM Farmer** to your applications menu. After that, open it from there.
 
-From here on it works like the Windows version: see step 1 and steps 3 to 5 of the [Windows guide](WINDOWS.md). Settings, progress and logs stay in the project folder. If you move the folder, run the last command once more to update the menu icon.
+From here on it works like the Windows version: see step 1 and steps 3 to 5 of the [Windows guide](WINDOWS.md). Settings, progress and logs stay in the same folder, in `PocketFMFarmer-data`. If you move the folder, start the program from there once to update the menu icon.
 
-Debian works the same way. If you've set up the background service below, stop it before you use the window: only one of them can control the phone.
+**To update,** close the program and unpack the new version over the old folder. That also works over version 1.0, and keeps your settings.
+
+**If a phone on a USB cable shows "no permissions",** run `sudo apt install android-sdk-platform-tools-common`, then plug the phone in again.
+
+If you've set up the background service below, stop it before you use the window: only one of them can control the phone.
+
+**Rather run it from the source,** or have a computer with an ARM chip? Download this project, open a terminal in its folder and run `bash PocketFMFarmer.sh`. The first start installs what's missing (`python3-tk`, `python3-venv` and `adb`; it may ask for your password). `build-linux.sh` makes the self-contained version.
 
 ## Mac: get started
 
@@ -195,7 +199,8 @@ No. It waits for the limit to reset.
 
 1. Press **Stop**. If you used Faster control, press **Remove uiautomator2 from phone**.
 2. **Windows:** delete `PocketFMFarmer.exe` and the folder `PocketFMFarmer-data` next to it.
-   **Linux:** run `bash PocketFMFarmer.sh --remove`, and `python3 farmer.py uninstall-service` if you set up the service. Then delete the project folder.
+   **Ubuntu app:** delete the `PocketFMFarmer` folder. The menu icon goes away with it.
+   **Linux, from the source:** run `bash PocketFMFarmer.sh --remove`, and `python3 farmer.py uninstall-service` if you set up the service. Then delete the project folder.
    **Mac:** delete the **PocketFM Farmer** folder from Applications, or the project folder if you ran it from the source.
 3. On the phone, undo what **Connect** changed: turn off **Stay awake** in Developer options, and set your usual **Screen timeout** in Display settings.
 4. Turn off **USB debugging**, and turn your screen lock back on.
@@ -233,7 +238,7 @@ The program controls the phone with `adb`, Google's standard Android tool. It re
 
 | File | Role |
 |---|---|
-| `pocketfm_farmer.py`, `gui.py` | The Windows app |
+| `pocketfm_farmer.py`, `gui.py` | The app with the window |
 | `farmer.py`, `supervisor.sh` | The command-line version and its background loop |
 | `adwatch.py` | Finds offers, works through the ads and recovers when something goes wrong |
 | `keeper.py` | Plays the series when there are no offers |
