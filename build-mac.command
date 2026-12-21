@@ -39,5 +39,7 @@ mkdir -p build/dmg && cp -R "$APP" build/dmg/ &&
     ln -s /Applications build/dmg/Applications &&
     hdiutil create -volname "PocketFM Farmer" -srcfolder build/dmg -ov \
         -format UDZO "$DMG" || fail "could not make the .dmg."
+# The app is in the .dmg now. macOS would list these copies as apps too.
+rm -rf build "$APP" dist/PocketFMFarmer
 echo
 echo "Done: $PWD/$DMG"
