@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel]   # Apple chip, Intel chip
+        os: [macos-15-intel]   # the Apple chip version was built on a Mac by hand
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
