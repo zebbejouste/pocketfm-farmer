@@ -49,9 +49,16 @@ Applications. Drag only the app from here to there, and choose Replace.
 Don't replace the whole folder: your settings and progress are in it, in
 "PocketFMFarmer-data".
 EOF
-    ln -s /Applications build/dmg/Applications &&
-    hdiutil create -volname "PocketFM Farmer" -srcfolder build/dmg -ov \
-        -format UDZO "$DMG" || fail "could not make the .dmg."
+    ln -s /Applications build/dmg/Applications || fail "could not fill the .dmg."
+# macOS may still be scanning the new app: "Resource busy". Then try again.
+try=1
+until hdiutil create -volname "PocketFM Farmer" -srcfolder build/dmg -ov \
+        -format UDZO "$DMG"; do
+    [ $try -lt 6 ] || fail "could not make the .dmg."
+    echo "Trying again in $((try * 5)) seconds ..."
+    sleep $((try * 5))
+    try=$((try + 1))
+done
 # The app is in the .dmg now. macOS would list these copies as apps too.
 rm -rf build "$APP" dist/PocketFMFarmer
 echo
