@@ -8,7 +8,8 @@ check that it appears before moving on — if not, stop and re-read that step.
 `python3 farmer.py ...` — type them exactly like that.**
 
 > **On Ubuntu with a desktop,** there is an easier way with a window: see
-> [Ubuntu: get started](README.md#ubuntu-get-started).
+> [Ubuntu: get started](README.md#ubuntu-get-started). On a Mac, see
+> [Mac: get started](README.md#mac-get-started).
 
 > **Windows users: skip this guide.** There's a no-install version for
 > Windows — see the note at the bottom.

@@ -48,6 +48,8 @@ def _app_data_dir():
     beside the exe, and still where the exe's own folder is read-only."""
     if os.name == "nt":
         base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+    elif sys.platform == "darwin":
+        base = os.path.expanduser("~/Library/Application Support")
     else:
         base = (os.environ.get("XDG_DATA_HOME")
                 or os.path.join(os.path.expanduser("~"), ".local", "share"))
@@ -86,10 +88,16 @@ def _adopt_old_data(old, new):
 def _data_dir():
     """Where user data lives (config.json, state.json, logs/, .cache/).
     Dev checkout: next to the code. Frozen exe: a folder beside the exe, so
-    everything stays together; the per-user folder if that is read-only."""
+    everything stays together; the per-user folder if that is read-only, and
+    always for the Mac app."""
     if not FROZEN:
         return HERE
     old = _app_data_dir()
+    if sys.platform == "darwin":
+        # Beside the program would be inside the app: updating it would
+        # delete the data, and writing there breaks the app's signature.
+        os.makedirs(old, exist_ok=True)
+        return old
     d = os.path.join(os.path.dirname(os.path.abspath(sys.executable)),
                      DATA_NAME)
     try:

@@ -1,0 +1,32 @@
+name: Build Mac app
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]   # Apple chip, Intel chip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Build the .dmg
+        run: |
+          python -m venv .venv
+          bash build-mac.command
+
+      - name: Upload the .dmg
+        uses: actions/upload-artifact@v4
+        with:
+          name: PocketFMFarmer-${{ matrix.os }}
+          path: dist/PocketFMFarmer-*.dmg
+          if-no-files-found: error

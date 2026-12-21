@@ -1,5 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
-# PocketFMFarmer.spec — builds the single-file Windows GUI exe.
+# PocketFMFarmer.spec — builds the single-file Windows GUI exe, and on a Mac
+# "PocketFM Farmer.app" (build-mac.command puts that in a .dmg).
 #
 #   pyinstaller --noconfirm --clean PocketFMFarmer.spec
 #
@@ -9,10 +10,18 @@
 # config.json / state.json / logs live in PocketFMFarmer-data next to the exe
 # on the user's machine, not in the exe.
 
+import sys
+
 from PyInstaller.utils.hooks import collect_data_files, copy_metadata
 
-datas = [
+MAC = sys.platform == 'darwin'
+
+# On a Mac adb has to go in as a program, so it is signed and may be run.
+binaries = [('adb/adb', 'adb')] if MAC else []
+datas = [] if MAC else [
     ('adb', 'adb'),          # bundled adb (+ AdbWinApi/AdbWinUsbApi DLLs)
+]
+datas += [
     ('adwatch.py', '.'),     # worker scripts, run via --worker (runpy)
     ('keeper.py', '.'),
     ('edge_scan.py', '.'),
@@ -27,7 +36,7 @@ datas += copy_metadata('uiautomator2')
 a = Analysis(
     ['pocketfm_farmer.py'],
     pathex=['.'],
-    binaries=[],
+    binaries=binaries,
     datas=datas,
     # The worker scripts are bundled as datas and run via runpy.run_path, so
     # PyInstaller never sees their imports on its own. Listing them here makes
@@ -50,9 +59,10 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.datas,
+    # Mac: the files lie beside the program, inside the app
+    *([] if MAC else [a.binaries, a.datas]),
     [],
+    exclude_binaries=MAC,
     name='PocketFMFarmer',
     debug=False,
     bootloader_ignore_signals=False,
@@ -67,3 +77,12 @@ exe = EXE(
     codesign_identity=None,
     entitlements_file=None,
 )
+
+if MAC:
+    app = BUNDLE(
+        COLLECT(exe, a.binaries, a.datas, name='PocketFMFarmer'),
+        name='PocketFM Farmer.app',
+        icon=None,
+        bundle_identifier='local.pocketfm-farmer',
+        info_plist={'NSHighResolutionCapable': True},
+    )

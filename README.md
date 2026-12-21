@@ -6,7 +6,7 @@ Plug in your phone, pick a series and press Start. The program taps through the 
 
 ![The PocketFM Farmer window](docs/screenshot.png)
 
-**[⬇ Download for Windows](../../releases/latest)** · [Windows guide](WINDOWS.md) · [Ubuntu guide](#ubuntu-get-started) · [Linux and Mac without the window](START-HERE.md) · [Build it yourself](BUILDING.md)
+**[⬇ Download for Windows](../../releases/latest)** · [Windows guide](WINDOWS.md) · [Ubuntu guide](#ubuntu-get-started) · [Mac guide](#mac-get-started) · [Linux and Mac without the window](START-HERE.md) · [Build it yourself](BUILDING.md)
 
 > [!WARNING]
 > This is an unofficial project with no connection to PocketFM. Automating ad views may break PocketFM's terms of service, and your account could be limited or banned. Use it at your own risk, and only on your own phone and account.
@@ -17,6 +17,7 @@ Plug in your phone, pick a series and press Start. The program taps through the 
 - [Set up your phone](#set-up-your-phone)
 - [Windows: get started](#windows-get-started)
 - [Ubuntu: get started](#ubuntu-get-started)
+- [Mac: get started](#mac-get-started)
 - [Linux and Mac without the window](#linux-and-mac-without-the-window)
 - [While it's running](#while-its-running)
 - [Optional features](#optional-features)
@@ -32,7 +33,7 @@ Plug in your phone, pick a series and press Start. The program taps through the 
 |---|---|
 | **Phone** | Android, with PocketFM installed and signed in. Root is **not** required. |
 | **Cable** | A USB cable that carries data. Some cheap cables only charge. Wi-Fi works too. |
-| **Computer** | Windows 10 or 11 (64-bit), or Linux. Mac is untested. |
+| **Computer** | Windows 10 or 11 (64-bit), Linux, or a Mac (not tested on a real one yet). |
 
 The phone is busy while the program runs, so a spare phone is ideal.
 
@@ -68,6 +69,20 @@ The first start installs what's missing (`python3-tk`, `python3-venv` and `adb`;
 From here on it works like the Windows version: see step 1 and steps 3 to 5 of the [Windows guide](WINDOWS.md). Settings, progress and logs stay in the project folder. If you move the folder, run the command above once more to update the menu icon.
 
 Debian works the same way. If you've set up the background service below, stop it before you use the window: only one of them can control the phone.
+
+## Mac: get started
+
+You get the same window here too. **It hasn't been tested on a real Mac yet**, so please report problems.
+
+1. Download this project and put its folder in your home folder. In Downloads or on the Desktop, macOS asks for extra permission.
+2. Open **Terminal**, type `bash ` with a space after it, drag `PocketFMFarmer.command` from the folder into the Terminal window, and press Enter. (If you double-click that file, macOS blocks it because it was downloaded.)
+3. If Python is missing, it's installed with Homebrew if you have that. Otherwise its download page opens: install it, then repeat step 2.
+
+The first start also downloads `adb` and the parts for Faster control into the folder, and makes **PocketFM Farmer.app** there. From then on, double-click that app. Keep it in the folder; you can drag it to the Dock.
+
+**Rather have a normal app?** Run `bash build-mac.command` the same way. It makes a `.dmg` in the `dist` folder: open it and drag **PocketFM Farmer** to Applications. That app needs no Python and keeps its settings and logs in `~/Library/Application Support/PocketFMFarmer`. On the Mac that built it, it just opens. On another Mac, macOS blocks it the first time: open **System Settings → Privacy & Security**, scroll down and press **Open Anyway**.
+
+After that it works like the Windows version: see step 1 and steps 3 to 5 of the [Windows guide](WINDOWS.md). While the window is open, the Mac doesn't go to sleep by itself. Closing the lid still puts it to sleep.
 
 ## Linux and Mac without the window
 
@@ -177,6 +192,7 @@ No. It waits for the limit to reset.
 1. Press **Stop**. If you used Faster control, press **Remove uiautomator2 from phone**.
 2. **Windows:** delete `PocketFMFarmer.exe` and the folder `PocketFMFarmer-data` next to it.
    **Linux:** run `bash PocketFMFarmer.sh --remove`, and `python3 farmer.py uninstall-service` if you set up the service. Then delete the project folder.
+   **Mac:** delete the project folder. If you installed the app from the `.dmg`, also delete it from Applications, along with the folder `~/Library/Application Support/PocketFMFarmer`.
 3. On the phone, undo what **Connect** changed: turn off **Stay awake** in Developer options, and set your usual **Screen timeout** in Display settings.
 4. Turn off **USB debugging**, and turn your screen lock back on.
 

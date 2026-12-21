@@ -47,6 +47,15 @@ The workflow also fires automatically on any `v*` git tag.
   (`state.json`) and logs are created on the user's machine in
   `PocketFMFarmer-data` next to the exe, never baked into it.
 
+## Mac: the .dmg
+
+On a Mac, run `bash build-mac.command`. It makes `dist/PocketFMFarmer-arm64.dmg`
+(Apple chip) or `dist/PocketFMFarmer-x86_64.dmg` (Intel), for Macs with the same
+kind of chip. On GitHub, the workflow **Build Mac app** makes both.
+
+The app isn't signed by a paid Apple developer account, so macOS blocks it on
+other Macs until the user presses **Open Anyway** in Privacy & Security.
+
 ## Notes
 
 - The exe is **not code-signed**, so Windows SmartScreen shows "Windows
@@ -58,6 +67,6 @@ The workflow also fires automatically on any `v*` git tag.
 - For **public** distribution, check Google's Android SDK license terms for
   redistributing unmodified platform-tools; the build script always fetches
   them fresh from Google rather than committing binaries.
-- Linux/mac users don't need any of this — `PocketFMFarmer.sh` opens the
-  window straight from the source, and the CLI runs directly
-  (README.md / START-HERE.md).
+- Linux/mac users don't need any of this — `PocketFMFarmer.sh`
+  and `PocketFMFarmer.command` open the window straight from the source, and
+  the CLI runs directly (README.md / START-HERE.md).

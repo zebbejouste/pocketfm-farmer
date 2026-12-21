@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gui.py — tkinter frontend for PocketFMFarmer (Windows exe and Linux).
+"""gui.py — tkinter frontend for PocketFMFarmer (Windows, Linux and Mac).
 
 The GUI *is* the supervisor: Start spawns the adwatch worker; when it exits
 cleanly (offers dry) a keeper playback window runs, then farming resumes —
@@ -37,6 +37,8 @@ STATE_PATH = os.path.join(config.DATA_DIR, "state.json")
 def ui_font(size, weight="normal"):
     """The system's normal font in another size. Linux does not take
     "TkDefaultFont" as a family name, so its real family is looked up."""
+    if sys.platform == "darwin":
+        size = round(size * 4 / 3)  # a point is one pixel there
     return (tkfont.nametofont("TkDefaultFont").actual("family"), size, weight)
 
 
@@ -236,9 +238,13 @@ def _edit_menu(event):
 def enable_edit_menu(root):
     """Tk has no right-click menu of its own. Bound per widget class, so the
     pop-up dialogs' text boxes get it too."""
-    button = "<Button-2>" if sys.platform == "darwin" else "<Button-3>"
+    # Macs call the right button 2 up to Tk 8.6, and 3 from Tk 9
+    buttons = ["<Button-3>"]
+    if sys.platform == "darwin":
+        buttons += ["<Button-2>", "<Control-Button-1>"]
     for cls in ("TEntry", "Entry", "Text"):
-        root.bind_class(cls, button, _edit_menu)
+        for button in buttons:
+            root.bind_class(cls, button, _edit_menu)
 
 
 # ------------------------------------------------------- hover descriptions
@@ -881,7 +887,7 @@ class App:
         """Read-only text, as tall as it needs to be. "# " lines are bold."""
         box = tk.Text(parent, wrap="word", relief="flat", padx=10, pady=4,
                       font="TkDefaultFont", spacing3=2, height=1,
-                      background="#fafafa")
+                      background="#fafafa", foreground="#000")
         box.tag_configure("head", font=ui_font(10, "bold"),
                           spacing1=4)
         for line in text.splitlines():
@@ -1493,7 +1499,9 @@ class App:
                 os.path.join(getattr(sys, "_MEIPASS", ""), "adb", "adb.exe")))
         self._event("[ok  ] adb available" if adb_ok
                     else "[FAIL] adb not found (%s)" % (
-                        "reinstall the app" if os.name == "nt" else
+                        "reinstall the app" if os.name == "nt" or config.FROZEN else
+                        "close this and start PocketFMFarmer.command again"
+                        if sys.platform == "darwin" else
                         "on Ubuntu: sudo apt install adb"))
         devs = config.adb_devices()
         usable = [s for s, st in devs.items() if st == "device"]
@@ -1613,6 +1621,13 @@ def main():
         sys.stderr.write("could not open a window: %s\n" % e)
         return 1
     App(root)
+    if sys.platform == "darwin" and config.FROZEN:
+        # An idle Mac would go to sleep and stop farming. Ends with this
+        # program. (PocketFMFarmer.command does the same.)
+        try:
+            subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])
+        except OSError:
+            pass
     root.mainloop()
     return 0
 
