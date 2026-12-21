@@ -6,17 +6,23 @@ build a Windows exe **on Windows**, so pick one of these routes:
 
 ## Route A — GitHub Actions (no Windows computer needed)
 
-1. Create a **private** repository on github.com (private is fine — the
-   build never needs it public).
+1. Fork this repository, or create your own on github.com (it can be
+   private — the build doesn't need it public).
 2. Upload the contents of this `pocketfm-farmer` folder to it (the web
    interface's "Upload files" is enough, or `git push`).
    Make sure `.github/workflows/build-windows.yml`,
    `PocketFMFarmer.spec` and the `.py` files are all included.
+   With "Upload files", leave out `build/`, `dist/`, `logs/`, `config.json` and
+   `state.json` if you have them: they can contain your Windows username or
+   phone details. `git push` leaves them out for you.
 3. Open the repo's **Actions** tab → select **Build Windows exe** →
    **Run workflow** (branch: main).
 4. When it finishes (~3–5 minutes), open the run → **Artifacts** →
    download `PocketFMFarmer-windows` → unzip → inside is `PocketFMFarmer.exe`.
-5. Hand that exe to the user (WINDOWS.md is their guide).
+5. To publish it: open the repo's **Releases** → **Draft a new release**,
+   create a tag such as `v1.0`, attach `PocketFMFarmer.exe` and press
+   **Publish release**. The download links in the guides point to the latest
+   release.
 
 The workflow also fires automatically on any `v*` git tag.
 

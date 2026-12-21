@@ -1,149 +1,207 @@
-# pocketfm-farmer
+# PocketFM Farmer
 
-> **Not technical?** Mac/Linux: [START-HERE.md](START-HERE.md) — a
-> plain-English setup guide. **Windows:** there's a no-install GUI version,
-> `PocketFMFarmer.exe` — see [WINDOWS.md](WINDOWS.md) (user guide) and
-> [BUILDING.md](BUILDING.md) (how the exe is built).
+**Unlocks PocketFM episodes for you by watching the "unlock with ads" offers on your own Android phone.**
 
-Farm PocketFM's "unlock episodes with ads" offers on your own Android phone,
-unattended. The tool drives the phone's own PocketFM app over ADB — it never
-touches your account, needs no credentials, and stores none.
+Plug in your phone, pick a series and press Start. The program taps through the ads, closes them when they finish, and carries on to the next offer. When the daily ad limit is reached, it plays your series until the limit resets.
 
-One phone = one farmer. Run a separate copy of this folder (and a separate
-`connect` + `series`) per phone/series pair.
+![The PocketFM Farmer window](docs/screenshot.png)
 
-## What it needs
+**[⬇ Download for Windows](../../releases/latest)** · [Windows guide](WINDOWS.md) · [Linux and Mac guide](START-HERE.md) · [Build it yourself](BUILDING.md)
 
-- An Android phone with **PocketFM installed and signed in**
-- **USB debugging** enabled (Developer options), or Wi-Fi adb
-- **ADB platform-tools** on the computer (`adb` on PATH)
-- Python 3.9+
-- Optional but recommended:
-  - **root** on the phone — the unlock-frontier scanner reads the app's cached
-    episode list, which needs `su` (or adbd running as root). Off by default;
-    turn it on with `python3 farmer.py options --root on`. Without root the
-    farmer still works; it just learns the wall position from the UI instead.
-  - `pip install uiautomator2 websocket-client` — much faster taps and screen
-    dumps. Off by default; turn it on with
-    `python3 farmer.py options --uiautomator2 on`. Falls back to plain adb.
-    `options --remove-uiautomator2` deletes its helper from the phone.
+> [!WARNING]
+> This is an unofficial project with no connection to PocketFM. Automating ad views may break PocketFM's terms of service, and your account could be limited or banned. Use it at your own risk, and only on your own phone and account.
 
-## Setup
+## Contents
 
-```bash
-# 1. pair with the phone
-python3 farmer.py connect                 # USB: plug in + accept the RSA prompt
-python3 farmer.py connect 192.168.1.50:5555   # or Wi-Fi adb
+- [What you need](#what-you-need)
+- [Set up your phone](#set-up-your-phone)
+- [Windows: get started](#windows-get-started)
+- [Linux and Mac: get started](#linux-and-mac-get-started)
+- [While it's running](#while-its-running)
+- [Optional features](#optional-features)
+- [Troubleshooting](#troubleshooting)
+- [Questions](#questions)
+- [Remove everything](#remove-everything)
+- [Command reference](#command-reference)
+- [How it works](#how-it-works)
 
-# 2. pick the series to farm (interactive)
-python3 farmer.py series
+## What you need
 
-# 3. farm in this terminal
-python3 farmer.py run
-```
-
-`connect` also keeps the screen awake while charging and raises the sleep
-timeout — a sleeping screen stops the farming.
-
-### Choosing the series
-
-`farmer.py series` offers three ways:
-
-1. **cached shows** — lists the shows your phone's PocketFM cache already
-   knows (browse a show in the app first; root makes the read reliable),
-2. **URL / hash** — paste the link from PocketFM's *Share → Copy link*
-   (or any `pocketfm.com/show/<hash>` URL),
-3. **search by name** — the tool opens the app's search on the phone, you tap
-   your series, and it identifies the show from the freshly cached data.
-
-In all cases the tool opens the series page, suggests the title it sees, and
-you confirm or correct it. The suggested title must match what the app shows,
-because the watcher uses it to recognize the series page.
-
-## Running 24/7
-
-```bash
-python3 farmer.py install-service --start   # systemd user service
-python3 farmer.py status                    # config, processes, recent logs
-python3 farmer.py stop                      # stop everything
-python3 farmer.py uninstall-service
-```
-
-The service runs `supervisor.sh`, which:
-
-- runs `adwatch.py` (the farmer) in a loop;
-- when the ad offers run dry (`adwatch.py` exits 0), plays the series through
-  `keeper.py` for a 45-minute window (`KEEPER_WINDOW` env, in seconds), then
-  resumes farming;
-- PocketFM enforces a loose daily ad cap; the farmer notices the "daily limit"
-  sheet, keeps playback running, and resumes when the cap lifts.
-
-To have the service start before you log in: `loginctl enable-linger $USER`.
-
-## Commands
-
-| command | what it does |
+| | |
 |---|---|
-| `connect [serial \| ip:port]` | pair with the phone, check PocketFM, tune screen settings, save device |
-| `series` | interactive series selector (cache list / URL / search) |
-| `options [--uiautomator2 on\|off] [--root on\|off]` | show or switch the optional features (both off by default) |
-| `run` | farm in the foreground (supervisor loop, Ctrl-C stops) |
-| `status` | config, running processes, recent log lines |
-| `stop` | stop the supervisor, farmer and keeper |
-| `doctor` | check adb, phone, PocketFM, screen settings, root, config |
-| `install-service [--start]` | systemd user unit for 24/7 operation |
-| `uninstall-service` | remove the unit |
+| **Phone** | Android, with PocketFM installed and signed in. Root is **not** required. |
+| **Cable** | A USB cable that carries data. Some cheap cables only charge. Wi-Fi works too. |
+| **Computer** | Windows 10 or 11 (64-bit), or Linux. Mac is untested. |
 
-Environment overrides: `ADB_SERIAL` / `ADB_WIFI` pin a device without editing
-`config.json`; `KEEPER_WINDOW` sets the playback window; `ADB_LOG` moves the
-farmer log.
+The phone is busy while the program runs, so a spare phone is ideal.
 
-## How it works
+## Set up your phone
 
-- `adwatch.py` — state machine (NAVIGATING → CHAIN → PLAYING, RECOVER on
-  failures). It finds the "Unlock N episodes with N more ads" banner below the
-  last unlocked episode, taps through the ad chains, closes end-cards, and
-  checkpoints to `state.json`.
-- `edge_scan.py` — finds the account's true unlock frontier ("book edge") by
-  reading PocketFM's own cached episode-list API responses from the phone
-  (`/data/data/com.radio.pocketfm/cache/HttpCache`). A row past the frontier
-  has no `video_url_enc_fb`; the last row with one is the wall. The wall only
-  ever moves forward.
-- `keeper.py` — playback mode: keeps the series playing (and really progressing)
-  when there are no offers to farm, e.g. during the daily ad-cap window.
-- `devui.py` — optional fast path: uiautomator2 for taps/dumps and a CDP
-  bridge for closing ad webviews that plain adb cannot see.
-- `config.py` / `config.json` — device + series settings; created by
-  `connect` and `series`. See `config.example.json`.
-- `pocketfm_farmer.py` / `gui.py` — Windows exe entry point + tkinter GUI.
-  The GUI supervises hidden `--worker` subprocesses (adwatch / keeper /
-  edge_scan) — the in-process equivalent of `supervisor.sh`. See
-  WINDOWS.md and BUILDING.md.
+You only do this once.
 
-Logs live in `logs/` (`adwatch.log`, `keeper.log`, `supervisor.log`,
-`progress.log`).
+1. Open **Settings → About phone** and tap **Build number** seven times. On Samsung phones it's under **About phone → Software information**.
+2. Go back, open **Developer options** (often under **System**) and turn on **USB debugging**.
+3. If your phone has a PIN or pattern, consider turning it off while farming. A locked screen stops the program.
+
+## Windows: get started
+
+You don't need to install Python or anything else.
+
+1. **Download** `PocketFMFarmer.exe` from the [latest release](../../releases/latest) and double-click it. If Windows says "Windows protected your PC", click **More info → Run anyway**. The warning appears because the program isn't signed.
+2. **Connect the phone.** Plug it in, tap **Allow** on the phone when it asks about USB debugging, then press **Connect** in the program.
+3. **Choose a series.** In the PocketFM app, open the series and tap **Share → Copy link**. Paste the link into the program, press **Use link / hash**, and check that the title it shows is right.
+4. **Press Start farming.**
+
+There's a more detailed walkthrough in the [Windows guide](WINDOWS.md).
+
+## Linux and Mac: get started
+
+You need Python 3.9 or newer and `adb`:
+
+```bash
+sudo apt install adb              # Ubuntu, Debian
+sudo dnf install android-tools    # Fedora
+```
+
+Download this project, open a terminal in its folder, and run:
+
+```bash
+python3 farmer.py connect    # pair with the phone (tap Allow on it)
+python3 farmer.py series     # choose 2, then paste the series' share link
+python3 farmer.py run        # start farming; Ctrl+C stops it
+```
+
+New to the terminal? The [step-by-step guide](START-HERE.md) explains every step.
+
+**On a Mac,** also run `brew install android-platform-tools flock coreutils`. Mac support hasn't been tested.
+
+### Run it all day (Linux)
+
+```bash
+python3 farmer.py install-service --start    # start now and at every login
+loginctl enable-linger $USER                 # optional: keep running when logged out
+```
+
+Check on it with `python3 farmer.py status`, and stop it with `python3 farmer.py stop`.
+
+## While it's running
+
+- **Keep the phone plugged in, and don't use it.** The program is controlling the screen.
+- **Keep the computer awake.** On Windows, leave the program window open too.
+- **The daily limit is normal.** PocketFM caps ads per day. The program notices, plays your series instead, and starts again after the limit resets.
+
+The top of the Windows app shows what's going on:
+
+| It says | It means |
+|---|---|
+| **STOPPED** | Nothing is running. |
+| **FARMING** | Looking for offers or watching ads. |
+| **PLAYING (keeper)** | No offers right now, so it's playing your series for 45 minutes before checking again. |
+| **wall** | The last episode you've unlocked. |
+| **chains** | How many unlock offers it has started. |
+
+## Optional features
+
+Both are **off** until you turn them on. Most people don't need them.
+
+### Faster control (uiautomator2)
+
+Taps and reads the screen faster. It copies one small helper file to the phone, and doesn't install an app. If it can't start, the program uses the normal method.
+
+- **Windows:** tick **Faster control**. **Remove uiautomator2 from phone** deletes the helper again.
+- **Linux and Mac:**
+
+  ```bash
+  pip install uiautomator2 websocket-client
+  python3 farmer.py options --uiautomator2 on
+  python3 farmer.py options --remove-uiautomator2    # undo
+  ```
+
+### Use root
+
+For **rooted phones only**. It lets the program read PocketFM's saved episode list, so it can list your series for you and find your last unlocked episode more reliably. It only reads, and never changes anything in PocketFM.
+
+- **Windows:** tick **Use root**, then allow the request on your phone.
+- **Linux and Mac:** `python3 farmer.py options --root on`
+
+If farming is already running, stop and start it after changing an option.
 
 ## Troubleshooting
 
-- **"no adb devices visible"** — accept the RSA fingerprint prompt on the
-  phone; for Wi-Fi run `adb tcpip 5555` once over USB, or enable Wireless
-  debugging and use the port it shows (often not 5555).
-- **"no series configured"** — run `python3 farmer.py series`.
-- **farmer keeps recovering / nothing happens** — `python3 farmer.py doctor`,
-  then check `logs/adwatch.log`. A sleeping or locked screen is the usual
-  culprit; `connect` sets the keep-awake options, but some ROMs override them.
-- **edge scan finds no boundary** — open the series' episode list in the app
-  and scroll near your current position once (the cache only knows what the
-  app fetched recently), then let the watcher refresh (every ~15 min).
-- **"another instance holds the lock"** — only one farmer may drive a phone;
-  `python3 farmer.py status` shows what is running, `stop` clears it.
-- **daily limit sheet** — expected: PocketFM caps ads per day. The farmer
-  switches to playback and resumes on its own; the cap resets at local
-  midnight.
+Start with **Check health** on Windows, or `python3 farmer.py doctor`. It checks the phone, PocketFM and your settings, and marks each one `[ok]`, `[WARN]` or `[FAIL]`.
 
-## Privacy
+| Problem | Try this |
+|---|---|
+| The phone isn't found | Tap **Allow** on the phone, try another cable or USB port, then press **Refresh**. |
+| Wi-Fi won't connect | Android 11 or newer: turn on **Wireless debugging** and use the address and port it shows. You may need to pair first. Older phones: connect by USB once and run `adb tcpip 5555`. |
+| **Read phone list** doesn't work | It needs a rooted phone with **Use root** on. Use the share link instead. |
+| Nothing happens after Start | Wake and unlock the phone, then press **Connect** again. |
+| It opens the wrong page or keeps restarting | Choose the series again. The title must match the PocketFM app exactly. |
+| "Another instance holds the lock" | The program is already running. Close the other copy, or run `python3 farmer.py stop`. |
 
-Everything personal (device serial/IP, series title, progress) lives in
-`config.json`, `state.json` and `logs/` — all gitignored. The program itself
-contains no account data and sends nothing anywhere: it only talks to your
-phone through adb.
+Still stuck? Open an issue and include the end of `adwatch.log`. On Windows, **Open logs folder** takes you to it. Logs can include your phone's network address and the series you listen to, so look through them before you post.
+
+## Questions
+
+**Do I need to give it my PocketFM password?**
+No. It uses the PocketFM app you're already signed in to, and never asks for or stores a login.
+
+**Does it send my data anywhere?**
+No. The program only talks to your phone. Your settings and logs stay on your computer. The PocketFM app and its ads still use the internet as they normally do.
+
+**Can I farm more than one series or phone?**
+One series and one phone at a time. On Linux, you can use a separate copy of this folder for each phone.
+
+**Does it get around the daily ad limit?**
+No. It waits for the limit to reset.
+
+## Remove everything
+
+1. Press **Stop**. If you used Faster control, press **Remove uiautomator2 from phone**.
+2. **Windows:** delete `PocketFMFarmer.exe` and the folder `%LOCALAPPDATA%\PocketFMFarmer`.
+   **Linux:** run `python3 farmer.py uninstall-service`, then delete the project folder.
+3. On the phone, undo what **Connect** changed: turn off **Stay awake** in Developer options, and set your usual **Screen timeout** in Display settings.
+4. Turn off **USB debugging**, and turn your screen lock back on.
+
+## Command reference
+
+For Linux and Mac. Run each one as `python3 farmer.py <command>`.
+
+| Command | What it does |
+|---|---|
+| `connect [serial or ip:port]` | Pairs with the phone and keeps its screen awake while charging |
+| `series` | Chooses the series to farm |
+| `options` | Shows the optional features, or switches them with `--uiautomator2 on/off` and `--root on/off` |
+| `run` | Farms in this terminal until you press Ctrl+C |
+| `status` | Shows settings, what's running and recent log lines |
+| `stop` | Stops everything |
+| `doctor` | Checks for problems |
+| `install-service [--start]` | Runs it in the background at login (Linux) |
+| `uninstall-service` | Removes the background service |
+
+<details>
+<summary>Environment variables</summary>
+
+| Variable | Purpose |
+|---|---|
+| `ADB_SERIAL`, `ADB_WIFI` | Use a specific phone without editing `config.json` |
+| `KEEPER_WINDOW` | How long to play the series when offers run out, in seconds (default 2700) |
+| `ADB_LOG` | Where to write the main log |
+
+</details>
+
+## How it works
+
+The program controls the phone with `adb`, Google's standard Android tool. It reads what's on the screen, decides what to do, and sends taps, much as a person would.
+
+| File | Role |
+|---|---|
+| `pocketfm_farmer.py`, `gui.py` | The Windows app |
+| `farmer.py`, `supervisor.sh` | The command-line version and its background loop |
+| `adwatch.py` | Finds offers, works through the ads and recovers when something goes wrong |
+| `keeper.py` | Plays the series when there are no offers |
+| `edge_scan.py` | Finds your last unlocked episode from PocketFM's saved list (needs root) |
+| `devui.py` | Faster control through uiautomator2 |
+| `config.py` | Settings; see `config.example.json` |
+
+To build the Windows app yourself, see [BUILDING.md](BUILDING.md).

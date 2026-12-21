@@ -4,8 +4,8 @@ This is the no-install version for Windows. **One file: `PocketFMFarmer.exe`**
 — everything (Python, the farmer, and adb) is built into it. Nothing else
 needs to be installed on the computer.
 
-> The exe is built by whoever gave you this folder — see BUILDING.md if you
-> are the builder. If you don't have the exe yet, ask them for it.
+> Get it from the [latest release](../../releases/latest). To build it
+> yourself instead, see [BUILDING.md](BUILDING.md).
 
 ---
 
@@ -60,13 +60,14 @@ needs to be installed on the computer.
 
 ## Step 4 — Choose the series to farm
 
-Two easy ways (under **2 · Series to farm**):
+Under **2 · Series to farm**:
 
-- **From the phone list:** open your series once in the PocketFM app, then
-  press **Read phone list** in the program, pick your series from the
-  dropdown, press **Use selected**.
-- **From a link:** in the PocketFM app open the series → **Share → Copy
-  link** → paste it into the box → **Use link / hash**.
+- **From a link (works on every phone):** in the PocketFM app open the
+  series → **Share → Copy link** → paste it into the box → **Use link /
+  hash**.
+- **From the phone list (rooted phones only):** tick **Use root** under
+  **Options**, open your series once in the PocketFM app, then press **Read
+  phone list**, pick your series from the dropdown, press **Use selected**.
 
 Either way the program opens the series page on the phone and asks you to
 **confirm the title** — check it's the right series (you can correct it).

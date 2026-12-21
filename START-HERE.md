@@ -71,13 +71,18 @@ ADB is a small program that lets your computer talk to your phone.
 
 6. **Close Terminal and open it again**
 7. Type `adb version` and press Enter — you should see a version number
+8. The farmer also needs two small tools that Macs don't come with. Install
+   [Homebrew](https://brew.sh), then run `brew install flock coreutils`
+
+> Mac support hasn't been tested. If something doesn't work, please open an
+> issue.
 
 ### Linux
 
 Open a terminal and run one of these:
 
 - Ubuntu/Debian: `sudo apt install adb`
-- Fedora: `sudo dnf install adb`
+- Fedora: `sudo dnf install android-tools`
 
 Then check with `adb version`.
 
@@ -104,7 +109,9 @@ Then check with `adb version`.
 
 ## Step 4 — Open a terminal in the farmer folder
 
-The farmer lives in a folder (the one you received, named `pocketfm-farmer`).
+The farmer lives in a folder named `pocketfm-farmer`. To get it, press the
+green **Code** button on the project's GitHub page, choose **Download ZIP**, and
+unzip it (the folder may be called `pocketfm-farmer-main`).
 You need to open a terminal **inside that folder**:
 
 - **Mac:** open Terminal, type `cd ` (with a space after it), then **drag the
@@ -134,9 +141,10 @@ You need to open a terminal **inside that folder**:
 ## Step 6 — Choose the series to farm
 
 1. In the same terminal, type `python3 farmer.py series` and press Enter
-2. You'll be offered ways to pick your series. The easiest is **search by
-   name**: the program opens PocketFM on your phone, you search for your
-   series in the app and **tap it**, and the program identifies it for you
+2. In the PocketFM app, open your series and tap **Share → Copy link**, and
+   get that link onto your computer (for example, email it to yourself). Then
+   choose **2** and paste it. The other two choices only work on rooted phones
+   with the root option on (`python3 farmer.py options --root on`)
 3. The program will show you the title it found — **check that it's the right
    series** and confirm (you can also type the exact title if it got it wrong)
 4. The title matters: the farmer uses it to recognize the series page, so it
@@ -186,10 +194,11 @@ connected. Don't share the phone while it's farming.
 
 ## Note for Windows users
 
-Windows users don't need any of the steps above. Ask whoever gave you this
-tool for **`PocketFMFarmer.exe`** — a single file with everything built in
-(the program itself, plus adb). Nothing gets installed on the computer.
-Its point-and-click guide is **WINDOWS.md**.
+Windows users don't need any of the steps above. Download
+**`PocketFMFarmer.exe`** from the [latest release](../../releases/latest) — a
+single file with everything built in (the program itself, plus adb). Nothing
+gets installed on the computer. Its point-and-click guide is
+[WINDOWS.md](WINDOWS.md).
 
 (Only the person who *builds* the exe needs a technical setup — see
 BUILDING.md.)
