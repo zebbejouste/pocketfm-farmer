@@ -19,6 +19,7 @@ import json
 import os
 import re
 import subprocess
+import threading
 import time
 import sys
 
@@ -70,16 +71,30 @@ SLOWER = ", using the slower normal control"
 
 class U2:
     """uiautomator2 wrapper; .ok False → caller falls back to adb path.
-    .status says why, for the log."""
+    .status says why, for the log; retry_if_due() reconnects after a failure."""
+
+    RETRY_SECONDS = 600
+    CONNECT_TIMEOUT = 60  # on a stale Wi-Fi link connect() can hang for minutes
 
     def __init__(self, serial=None):
-        self.serial = serial or resolve_serial()
+        self.wanted_serial = serial
+        self.serial = None
         self.d = None
         self.ok = False
+        self.retry = False  # worth trying again later?
+        self.tried = 0.0
+        self.connect()
+
+    def connect(self):
+        self.tried = time.monotonic()
+        self.ok = False
+        self.retry = False
         if not config.option(_CFG, "uiautomator2"):
             self.status = "off"
             return
+        self.serial = self.wanted_serial or resolve_serial()
         if not self.serial:
+            self.retry = True
             self.status = "unavailable (no phone)"
             return
         # connect() would copy the script; that is for the user to decide
@@ -87,38 +102,75 @@ class U2:
         if state is None:
             state = config.u2_phone_state(self.serial)
         if state != "installed":
+            self.retry = state is None
             self.status = ("could not check the phone" if state is None else
                            "not installed on the phone") + SLOWER
             return
         try:
             import uiautomator2
-            self.d = uiautomator2.connect(self.serial)
-            self.d.info  # probe
-            self.ok = True
-            self.status = "on"
         except ImportError as e:
             self.status = f"unavailable (not installed: {e})" + SLOWER
-        except Exception as e:
-            self._fail()
-            self.status = f"unavailable ({e!r})" + SLOWER
+            return
+        box = {}
+        lock = threading.Lock()
 
-    def _fail(self):
-        """Give up on u2 for this run. Its phone helper must be stopped too:
-        while it runs, the plain `uiautomator dump` fallback cannot."""
-        self.ok = False
-        self.status = "stopped after an error"
+        def work():
+            try:
+                d = uiautomator2.connect(self.serial)
+                box["started"] = d
+                d.info  # probe
+                with lock:
+                    if not box.get("late"):
+                        box["d"] = d
+                        return
+            except Exception as e:
+                box["error"] = e
+            self._stop_helper(box.get("started"))
+
+        t = threading.Thread(target=work, daemon=True)
+        t.start()
+        t.join(self.CONNECT_TIMEOUT)
+        with lock:
+            box["late"] = "d" not in box
+        if box["late"]:
+            self.retry = True
+            why = repr(box.get("error", "no answer from the phone"))[:200]
+            self.status = f"unavailable ({why})" + SLOWER
+        else:
+            self.d = box["d"]
+            self.ok = True
+            self.status = "on"
+
+    def retry_if_due(self):
+        """Call now and then: tries again some time after a failure."""
+        if self.retry and not self.ok and \
+                time.monotonic() - self.tried > self.RETRY_SECONDS:
+            self.connect()
+
+    @staticmethod
+    def _stop_helper(d):
+        """While the phone helper runs, the plain `uiautomator dump` fallback
+        cannot."""
         try:
-            self.d.stop_uiautomator()
+            d.stop_uiautomator()
         except Exception:
             pass
+
+    def _fail(self, e):
+        """Fall back to adb; retry_if_due() tries u2 again later."""
+        self.ok = False
+        self.retry = True
+        self.tried = time.monotonic()
+        self.status = f"stopped after an error ({repr(e)[:200]})" + SLOWER
+        self._stop_helper(self.d)
 
     def dump(self):
         if not self.ok:
             return ""
         try:
             return self.d.dump_hierarchy()
-        except Exception:
-            self._fail()
+        except Exception as e:
+            self._fail(e)
             return ""
 
     def click(self, x, y):
@@ -127,8 +179,8 @@ class U2:
         try:
             self.d.click(x, y)
             return True
-        except Exception:
-            self._fail()
+        except Exception as e:
+            self._fail(e)
             return False
 
     def set_text(self, selector, text, timeout=8):
@@ -143,8 +195,8 @@ class U2:
                 el.clear_text()
                 el.send_keys(text)
                 return True
-        except Exception:
-            self._fail()
+        except Exception as e:
+            self._fail(e)
         return False
 
     def exists(self, selector, timeout=3):
@@ -152,8 +204,8 @@ class U2:
             return False
         try:
             return self.d(**selector).exists(timeout=timeout)
-        except Exception:
-            self._fail()
+        except Exception as e:
+            self._fail(e)
             return False
 
 

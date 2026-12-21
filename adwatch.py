@@ -134,9 +134,27 @@ def px(n):
     """A distance measured on a 1080-wide screen, on this phone."""
     return round(n * config.screen_size(adb_sh)[0] / 1080)
 
+LOG_MAX_BYTES = 5_000_000
+LOG_KEEP = 3
+
+def rotate_log():
+    """Past LOG_MAX_BYTES the log becomes LOG.1, LOG.1 becomes LOG.2 and so on;
+    LOG_KEEP old ones stay."""
+    try:
+        if os.path.getsize(LOG) < LOG_MAX_BYTES:
+            return
+        # First, so nothing else moves when Windows has the log open elsewhere
+        os.replace(LOG, LOG + ".0")
+        for i in range(LOG_KEEP - 1, -1, -1):
+            if os.path.exists(f"{LOG}.{i}"):
+                os.replace(f"{LOG}.{i}", f"{LOG}.{i + 1}")
+    except OSError:
+        pass  # the next line tries again
+
 def log(msg):
     line = f"{time.strftime('%H:%M:%S')} {msg}"
     print(line, flush=True)
+    rotate_log()
     with open(LOG, "a", encoding="utf-8") as f:
         f.write(line + "\n")
 
@@ -158,6 +176,7 @@ def dump(retries=3):
                 return xml
         except Exception:
             U2.ok = False
+            U2.retry = True
     for i in range(retries):
         adb("shell", "uiautomator", "dump", "/sdcard/u.xml", timeout=45)
         adb("pull", "/sdcard/u.xml", f"{SCR}/u.xml")
@@ -1271,9 +1290,14 @@ set_state(CKPT["state"])
 LAST_PROGRESS = 0.0
 LAST_MEDIA = {"position": None}
 STALL_TICKS = 0
+U2_STATUS = U2.status
 
 while True:
     try:
+        U2.retry_if_due()
+        if U2.status != U2_STATUS:
+            U2_STATUS = U2.status
+            log(f"faster control (uiautomator2): {U2_STATUS}")
         f = focus()
         top = top_activity()
         xml = dump()
