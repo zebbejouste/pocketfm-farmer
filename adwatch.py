@@ -197,6 +197,17 @@ def parse_nodes_lite(xml):
             continue
         yield attrs, ((x1 + x2) // 2, (y1 + y2) // 2)
 
+def xml_size(xml):
+    """(width, height) of the screen as this dump sees it, sideways included."""
+    w, h = config.screen_size(adb_sh)
+    sideways = re.search(r'<hierarchy[^>]*rotation="[13]"', xml)
+    return (max(w, h), min(w, h)) if sideways else (w, h)
+
+# Close buttons that opened another app during the current ad (see other_app)
+BANNED_CLOSE = set()
+FOUND_CLOSE = ""          # what find_close_button() last returned
+LAST_CLOSE = ("", 0.0)    # the last close button tapped, and when
+
 def find_close_button(xml, corner_allowed=False):
     """Most likely close (X) button on screen, or None.
     1. resource-id / content-desc / text saying close/dismiss/X (any position)
@@ -204,15 +215,26 @@ def find_close_button(xml, corner_allowed=False):
        (orientation-aware: dims read from the dump's root node) — only when
        corner_allowed: on the app's own pages this heuristic otherwise taps
        innocent edge icons like the mute toggle (observed)."""
-    dims = re.search(r'bounds="\[0,0\]\[(\d+),(\d+)\]"', xml)
-    SW = int(dims.group(1)) if dims else 1080
-    SH = int(dims.group(2)) if dims else 2340
+    SW, SH = xml_size(xml)
 
     def ok(attrs):
         return not AVOID_RE.search(attrs.get("text", "") + " " + attrs.get("content-desc", ""))
+
+    def key(attrs, center):
+        return attrs.get("resource-id") or attrs.get("content-desc") or \
+            attrs.get("text") or "corner %d,%d" % (center[0] // 50, center[1] // 50)
+    global FOUND_CLOSE
+    # Fyber end cards contain a web page with its own fake "ad-close-btn" that
+    # slides around and opens the advertised app. The real X, which comes
+    # later, is the app's own view ("com...:id/ia_..."); web ids have no ":id/".
+    fyber = ":id/ia_ad_content" in xml and OVERLAY_CYCLES <= 120
     explicit, corner = [], []
     for attrs, center in parse_nodes_lite(xml):
-        if not ok(attrs):
+        if not ok(attrs) or center[0] >= SW or center[1] >= SH:
+            continue
+        if fyber and ":id/" not in attrs.get("resource-id", ""):
+            continue
+        if key(attrs, center) in BANNED_CLOSE:
             continue
         rid = attrs.get("resource-id", "")
         desc = attrs.get("content-desc", "")
@@ -237,11 +259,11 @@ def find_close_button(xml, corner_allowed=False):
                                  (x < SW * 0.15 or x > SW * 0.85))
         if px(30) <= w <= px(200) and px(30) <= h <= px(200) and 0.6 <= w / h <= 1.6 and edge:
             corner.append((attrs, center))
-    if explicit:
-        explicit.sort(key=lambda t: (t[0].get("clickable") != "true", t[1][1]))
-        return explicit[0][1]
+    explicit.sort(key=lambda t: (t[0].get("clickable") != "true", t[1][1]))
     corner.sort(key=lambda t: t[1][1])
-    return corner[0][1] if corner else None
+    best = (explicit or corner or [None])[0]
+    FOUND_CLOSE = key(*best) if best else ""
+    return best[1] if best else None
 
 # ---------------------------------------------------------------- fused signals
 
@@ -574,11 +596,26 @@ def on_chain_tap():
     CKPT["season_jumps"] = 0
     CKPT["wedged_streak"] = 0
     LAST_UNLOCK_TAP = CKPT["last_unlock"]
+    BANNED_CLOSE.clear()
     set_state("CHAIN")
 
 def set_state(s):
     CKPT["state"] = s
     save_ckpt(CKPT)
+
+def google_corner_button(xml):
+    """("skip" | "countdown", centre) for the button in the top right corner of
+    a Google ad, or (None, None) when it shows neither."""
+    W, H = xml_size(xml)
+    for attrs, (x, y) in parse_nodes_lite(xml):
+        if x < W * 0.8 or y > H * 0.15:
+            continue
+        label = (attrs.get("text") or attrs.get("content-desc") or "").strip()
+        if label == "Skip" and attrs.get("clickable") == "true":
+            return "skip", (x, y)
+        if re.fullmatch(r"\d{1,2}", label):
+            return "countdown", (x, y)
+    return None, None
 
 def handle_overlay(xml, f):
     """CHAIN state (or a stray overlay): close end-cards / landing pages."""
@@ -592,12 +629,28 @@ def handle_overlay(xml, f):
         tap(*skip)
         time.sleep(1.5)
         return
+    # Google ads come in parts. One corner button counts down ("5"), turns into
+    # "Skip", and on the last part into "Close" (close-X taps that). Skipping
+    # keeps the reward: every ad skipped this way counted in the field.
+    # (The limit: a button that never changes must not hold up the rest.)
+    if "google.android.gms.ads" in f and OVERLAY_CYCLES <= 90:
+        kind, spot = google_corner_button(xml)
+        if kind == "skip":
+            log(f"Skip button; tapping {spot}")
+            tap(*spot)
+            time.sleep(0.5)
+            return
+        if kind == "countdown":
+            time.sleep(0.3)
+            return
     # 0) the close-button detector (resource-id/label X + corner-square X).
     #    Corner heuristic only on real ad activities — on the app's own pages
     #    it taps innocent edge icons (mute toggle).
     n = find_close_button(xml, corner_allowed=any(mk in f for mk in OVERLAY_MARKERS))
     if n:
         log(f"close-X found; tapping {n}")
+        global LAST_CLOSE
+        LAST_CLOSE = (FOUND_CLOSE, time.time())
         tap(*n)
         time.sleep(2)
         return
@@ -615,9 +668,7 @@ def handle_overlay(xml, f):
             # the end-card's X is often outside the accessibility tree; every
             # other cycle use AdMob's fixed corner spot (observed: the
             # near-text tap looped ~15 cycles on "Ad 2 of 2 / Reward granted")
-            dims = re.search(r'bounds="\[0,0\]\[(\d+),(\d+)\]"', xml)
-            W = int(dims.group(1)) if dims else 1080
-            H = int(dims.group(2)) if dims else 2340
+            W, H = xml_size(xml)
             log(f"reward-granted card; corner-X tap ({W - px(42)}, {min(px(140), H // 8)})")
             tap(W - px(42), min(px(140), H // 8))
         else:
@@ -662,7 +713,7 @@ def handle_overlay(xml, f):
     # the log shows zero fires; close-X covers labelled close nodes anyway)
     # 3) Nothing closeable in the UI tree — try inside the overlay's webviews,
     #    but only every 4th cycle (CDP evals are slow); tree-X checks stay fast
-    if U2.ok and OVERLAY_CYCLES % 4 == 0:
+    if U2.ok and OVERLAY_CYCLES % 4 == 0 and ":id/ia_ad_content" not in xml:
         try:
             clicked = devui.close_webview_overlays(devui.CDP())
             if clicked:
@@ -685,9 +736,7 @@ def handle_overlay(xml, f):
     #    reward and the chain continued (verified in the field); the X tap can leak
     #    to a Play Store page, which the other_app recovery already handles.
     if "mbridge" in xml or "Cocos2dGameContainer" in xml:
-        dims = re.search(r'bounds="\[0,0\]\[(\d+),(\d+)\]"', xml)
-        W = int(dims.group(1)) if dims else 1080
-        H = int(dims.group(2)) if dims else 2340
+        W, H = xml_size(xml)
         if OVERLAY_CYCLES < 20:
             log(f"mintegral playable: countdown wait ({OVERLAY_CYCLES})")
             time.sleep(0.5)
@@ -712,9 +761,7 @@ def handle_overlay(xml, f):
     # the accessibility tree and CDP. Fire early (cycle 2, then every 3rd) —
     # the X should be pressed within ~2 s of it rendering.
     if OVERLAY_CYCLES >= 2 and OVERLAY_CYCLES % 3 == 1 and "google.android.gms.ads" in f:
-        dims = re.search(r'bounds="\[0,0\]\[(\d+),(\d+)\]"', xml)
-        W = int(dims.group(1)) if dims else 1080
-        H = int(dims.group(2)) if dims else 2340
+        W, H = xml_size(xml)
         log(f"gms end-card corner-X fallback; tapping ({W - px(42)}, {min(px(140), H // 8)})")
         tap(W - px(42), min(px(140), H // 8))
         time.sleep(3)
@@ -1146,6 +1193,12 @@ while True:
             continue
         if screen == "other_app":
             log(f"other app on top (top={top}); recovering")
+            # (Play Store panels open by themselves; they prove nothing.)
+            if LAST_CLOSE[0] and time.time() - LAST_CLOSE[1] < 8 and \
+                    "com.android.vending" not in top:
+                BANNED_CLOSE.add(LAST_CLOSE[0])
+                log(f"that close button was fake ({LAST_CLOSE[0]}); "
+                    "ignoring it for the rest of this ad")
             if recover_to_app(awake=True) != "ad":
                 set_state("NAVIGATING")
             continue
@@ -1164,6 +1217,7 @@ while True:
         if screen == "next_ad":
             UNKNOWN_STREAK = 0
             OVERLAY_CYCLES = 0
+            BANNED_CLOSE.clear()
             n = re.search(r'text="(\d+/\d+)"', xml)
             if CKPT["state"] != "CHAIN" or (n and n.group(1) != AD_COUNT):
                 AD_COUNT = n.group(1) if n else ""
