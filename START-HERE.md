@@ -189,8 +189,9 @@ program remembers how far each series got.
   lines
 - `python3 farmer.py --version` — shows which version you have
 - PocketFM allows a limited number of ads per day. When the limit is reached
-  the farmer waits, and resumes farming after midnight. This is normal — no
-  action needed. It can play your series meanwhile: see **Keep playing** below
+  the farmer waits, and resumes farming shortly after midnight, or sooner if
+  ads come back (it checks every 15 minutes). This is normal — no action
+  needed. It can play your series meanwhile: see **Keep playing** below
 
 ---
 

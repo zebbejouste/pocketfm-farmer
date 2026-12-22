@@ -99,8 +99,10 @@ unlock** at the top of the window to see what it means.
   starts tapping through the ad unlocks by itself.
 - **Don't use the phone** while farming — the program is driving the screen.
 - PocketFM allows a limited number of ads per day. When the limit is reached
-  the program waits, and resumes farming after midnight. Nothing for you to
-  do. To unlock the free chapters meanwhile, tick **Keep playing** (below).
+  the program waits, and resumes farming shortly after midnight, or sooner if
+  ads come back (it checks every 15 minutes). The top bar then shows
+  **WAITING**. Nothing for you to do. To unlock the free chapters meanwhile,
+  tick **Keep playing** (below); the top bar then shows **PLAYING**.
 - The top bar shows the state, the wall (last unlocked episode), and the
   chain count. The **Activity** box shows what's happening.
 - **To stop:** press **■ Stop**, or close the window. While farming, closing

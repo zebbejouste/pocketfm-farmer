@@ -148,10 +148,12 @@ The top of the window shows what's going on:
 |---|---|
 | **STOPPED** | Nothing is running. |
 | **FARMING** | Looking for offers or watching ads. |
-| **WAITING** | No offers right now. It checks again by itself, after 45 minutes at most. |
-| **PLAYING (keeper)** | The same, but playing your series meanwhile, because [Keep playing](#keep-playing) is on. |
+| **WAITING** | No ads right now. At the daily limit it waits for the reset, shortly after midnight, and checks every 15 minutes in case ads come back sooner. When ads just won't load, it tries again within 45 minutes. |
+| **PLAYING** | The same, but playing your series meanwhile, because [Keep playing](#keep-playing) is on. It can also read **PLAYING (keeper)**. |
 | **wall** | The last episode you've unlocked. |
 | **chains** | How many unlock offers it has started. |
+
+While farming, the top can show what the farmer is doing after **FARMING ·**, such as **FARMING · WAITING**.
 
 ## Optional features
 
@@ -161,12 +163,14 @@ All three are **off** until you turn them on.
 
 PocketFM only gives out a limited number of ads a day. With **Keep playing** on, the farmer plays your series once the ads run out, until it can watch ads again. **The reason to do this is to unlock the free chapters:** listening on while you wait unlocks them.
 
-Your place in the series moves on while it plays. With it off, the farmer waits without playing. Farming starts again by itself either way.
+Your place in the series moves on while it plays. With it off, the farmer waits without playing. If your series is playing when the ads run out, it pauses it.
+
+Farming starts again by itself either way: at the daily reset, shortly after midnight, or sooner if ads come back (it checks every 15 minutes).
 
 - **In the app window** (Windows, Mac and Ubuntu): tick **Keep playing episodes when the ads run out** under **Options**.
 - **Command line:** `python3 farmer.py options --keep-playing on` (or `off`).
 
-You can switch it at any time, also while farming. A running farmer follows within about a minute.
+You can switch it at any time, also while farming. A running farmer follows within about 30 seconds.
 
 ### Faster control (uiautomator2)
 
