@@ -1,9 +1,13 @@
-**What's new in 1.4**
+**What's new in 1.5**
 
-- **The close-button finder is now called close-X** in the Activity log.
+- **Playing episodes when the ads run out is now your choice, and it's off by default.** Before, the farmer played your series by itself once you reached the daily ad limit. Now it waits, and starts farming again by itself when ads are back. **If you want it to play as before, turn it on again after updating:** tick **Keep playing episodes when the ads run out** under **Options**.
+- **Why you might turn it on:** listening on while you wait unlocks the free chapters. Your place in the series moves on while it plays. You can tick or untick it at any time, also while farming.
+- **The window shows WAITING** while no ads are available.
+- **Screens the farmer doesn't recognise are written to the log,** so a new PocketFM message is easier to report and fix. Look through the log before you post it.
 
 **Also since 1.2**
 
+- **The close-button finder is now called close-X** in the Activity log.
 - **Start faster at the blue banner.** Before you press Start, open your series in the PocketFM app and scroll to the blue **"Unlock … episodes"** banner below your last unlocked episode. The farmer taps it right away instead of scrolling to find it, which could take a long time when many episodes are unlocked. The window shows this tip above **Start farming**.
 - **An ad that's already playing is left to finish.** Before, the farmer could cancel an ad you had started yourself. A stuck ad is still given up on after 4 minutes.
 
