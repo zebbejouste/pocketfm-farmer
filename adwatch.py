@@ -984,6 +984,34 @@ def idle_at_limit(xml):
     time.sleep(30)
     return True
 
+LIMIT_PLAY_TRIES = 0  # tries in a row to get the series playing at the limit
+
+def play_at_limit(xml, ms, has_target_session, left):
+    """Daily limit reached and keep_playing on: make sure something really
+    plays. The sheet's Resume button doesn't always start the series, and the
+    player may still hold another series, or an ad that belongs to one."""
+    global LIMIT_PLAY_TRIES
+    if ms["state"] in (3, 6, 8):  # playing, buffering, connecting
+        LIMIT_PLAY_TRIES = 0
+        set_state("PLAYING")
+        log(f"daily limit active ({left}s left); playback continues")
+        time.sleep(30)
+        return
+    LIMIT_PLAY_TRIES += 1
+    if LIMIT_PLAY_TRIES > 3:
+        log("the series does not start playing; exiting for playback keeper")
+        raise SystemExit(0)
+    log(f"daily limit active ({left}s left); resuming playback")
+    n = node_bounds(xml, r'text="Resume"')
+    if has_target_session:
+        resume_playback(xml)
+    elif n:
+        tap(*n)  # the series page's own button: never plays another series
+    else:
+        recover_to_app(awake=True)  # opens the page at that button
+        return
+    time.sleep(8)
+
 def wrong_series(xml):
     """True if this is another series' page (e.g. the one farmed before was
     still open and the link did not get through); the right one is then
@@ -1145,14 +1173,7 @@ def hunt_series(xml):
             CKPT["quota_resume_at"] = 0
             CKPT["quota_set_at"] = 0
         else:
-            if ms["state"] == 2 and has_target_session:
-                log(f"daily limit active ({left}s left); resuming playback")
-                resume_playback(xml)
-                time.sleep(8)
-                set_state("PLAYING")
-                return None
-            log(f"daily limit active ({left}s left); playback continues")
-            time.sleep(30)
+            play_at_limit(xml, ms, has_target_session, left)
             return None
     # Banner on screen, or an app version with one long list: go for the banner
     # directly. Waiting for playback to get there could take hours.
