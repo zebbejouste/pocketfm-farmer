@@ -1,4 +1,10 @@
-**What's new in 1.6**
+**What's new in 1.7**
+
+- **Keep playing now really plays your series at the daily ad limit.** If PocketFM's player was still holding another series, or an ad from one, nothing played until the limit was over, although the log said that playback continued. Now the farmer checks that something is playing and presses **Resume** on your series' page if not. This only matters if you turned on **Keep playing episodes when the ads run out**.
+- **Checking for ads no longer stops your series for long.** The farmer checks every 15 minutes whether ads are back. When PocketFM showed no ad button, it kept searching instead of going back to your series. Now it gives up quickly and plays on until the next check.
+- **The window shows PLAYING** while it plays your series at the limit.
+
+**What was new in 1.6**
 
 - **The last unlocked episode stays current.** In a series with seasons, **wall** at the top of the window could be hours out of date, although the episodes were being unlocked. It now changes after every round of ads and shows PocketFM's own episode number, such as **E678**, which counts through all seasons.
 - **The time of the last unlock is right too,** for the same reason.
