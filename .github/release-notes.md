@@ -1,4 +1,9 @@
-**What's new in 1.7**
+**What's new in 1.8**
+
+- **See how many episodes you've unlocked.** The top of the window now shows **unlocked**: the number of episodes of this series unlocked while farming. It goes up after each round of ads, and every series has its own count. It starts counting with this version.
+- **Your series keeps playing while the farmer checks for ads.** At the daily ad limit it checks every 15 minutes whether ads are back, and with **Keep playing** on, that paused your series for up to 4 minutes each time. Now it looks while your series plays, and pauses it only when there is an ad to watch.
+
+**What was new in 1.7**
 
 - **Keep playing now really plays your series at the daily ad limit.** If PocketFM's player was still holding another series, or an ad from one, nothing played until the limit was over, although the log said that playback continued. Now the farmer checks that something is playing and presses **Resume** on your series' page if not. This only matters if you turned on **Keep playing episodes when the ads run out**.
 - **Checking for ads no longer stops your series for long.** The farmer checks every 15 minutes whether ads are back. When PocketFM showed no ad button, it kept searching instead of going back to your series. Now it gives up quickly and plays on until the next check.

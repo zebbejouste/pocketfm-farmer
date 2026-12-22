@@ -1,4 +1,4 @@
 """The version of PocketFM Farmer. The one place to change it: the window,
-the logs and every build take it from here, and a release tag (v1.7) must
+the logs and every build take it from here, and a release tag (v1.8) must
 match it."""
-VERSION = "1.7"
+VERSION = "1.8"
