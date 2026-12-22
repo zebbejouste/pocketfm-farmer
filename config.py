@@ -258,12 +258,14 @@ def _progress_path(show_hash):
 def switch_progress(old, new, wall=None):
     """Put the watcher's checkpoint of series `old` away and bring back the
     one of `new`. Only what belongs to the series is kept: the last unlocked
-    episode, the ad rounds and the time of the last unlock. `wall` is a fresh
-    reading, which wins. -> the restored checkpoint ({} if none)."""
+    episode, the numbers of ad rounds and unlocked episodes, and the time of
+    the last unlock. `wall` is a fresh reading, which wins.
+    -> the restored checkpoint ({} if none)."""
     if not new or old == new:
         return {}
     state = os.path.join(DATA_DIR, "state.json")
-    keep = ("wall_season", "wall_ep", "wall_total", "chains", "unlocked_at")
+    keep = ("wall_season", "wall_ep", "wall_total", "chains", "unlocked_at",
+            "unlocked", "unlocked_to")
 
     def read(path):
         try:

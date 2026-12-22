@@ -457,6 +457,7 @@ class App:
         self.var_series = tk.StringVar(value="series: not set")
         self.var_wall = tk.StringVar(value="wall: ?")
         self.var_chains = tk.StringVar(value="chains: 0")
+        self.var_unlocked = tk.StringVar(value="unlocked: 0")
         self.var_unlock = tk.StringVar(value="last unlock: —")
         self._min_width = 720
         lb = ttk.Label(bar, textvariable=self.var_state,
@@ -487,6 +488,11 @@ class App:
                  "series. PocketFM asks for several ads in a row (12, for "
                  "example) before it unlocks the next episodes. A round that "
                  "was interrupted and started again counts twice."),
+                (self.var_unlocked, "episodes so far",
+                 "How many episodes of this series have been unlocked while "
+                 "farming. It counts what PocketFM reports after each round "
+                 "of ads, usually 3 at a time. Episodes you unlocked "
+                 "yourself while the farmer was stopped are not included."),
                 (self.var_unlock, "newest unlock",
                  "When the farmer last saw new episodes unlock. '—' means it "
                  "has not seen an unlock for this series yet.")):
@@ -758,6 +764,7 @@ class App:
                 d = json.load(f)
             self.var_wall.set("wall: " + config.wall_label(d))
             self.var_chains.set("chains: %s" % d.get("chains", 0))
+            self.var_unlocked.set(f"unlocked: {d.get('unlocked') or 0:,}")
             at = time.localtime(d.get("unlocked_at") or 0)
             if d.get("unlocked_at"):
                 today = at[:3] == time.localtime()[:3]
@@ -1377,6 +1384,7 @@ class App:
             self.var_wall.set("wall: " + (config.ep_label(*wall) if wall
                                           else "?"))
             self.var_chains.set("chains: 0")
+            self.var_unlocked.set("unlocked: 0")
             self.var_unlock.set("last unlock: —")
 
     def _btn_use_show(self):
@@ -1667,8 +1675,8 @@ class App:
                 "Start over?",
                 "This clears, in this program:\n"
                 "  •  the list of series\n"
-                "  •  the progress of every series (wall, chains, last "
-                "unlock)\n"
+                "  •  the progress of every series (wall, chains, "
+                "unlocked, last unlock)\n"
                 "  •  the wait for PocketFM's daily ad limit\n\n"
                 "Your phone connection, options and logs stay, and nothing "
                 "changes in your PocketFM account.\n\n"

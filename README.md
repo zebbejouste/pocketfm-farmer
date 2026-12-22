@@ -152,6 +152,7 @@ The top of the window shows what's going on:
 | **PLAYING** | The same, but playing your series meanwhile, because [Keep playing](#keep-playing) is on. It can also read **PLAYING (keeper)**. |
 | **wall** | The last episode you've unlocked. It updates after every round of ads. In a series with seasons it then shows PocketFM's own number, such as **E678**, which counts through all seasons. |
 | **chains** | How many unlock offers it has started. |
+| **unlocked** | How many episodes of this series have been unlocked while farming, usually 3 per round of ads. |
 
 While farming, the top can show what the farmer is doing after **FARMING ·**, such as **FARMING · WAITING**.
 
@@ -165,7 +166,7 @@ PocketFM only gives out a limited number of ads a day. With **Keep playing** on,
 
 Your place in the series moves on while it plays. With it off, the farmer waits without playing. If your series is playing when the ads run out, it pauses it.
 
-Farming starts again by itself either way: at the daily reset, shortly after midnight, or sooner if ads come back (it checks every 15 minutes).
+Farming starts again by itself either way: at the daily reset, shortly after midnight, or sooner if ads come back (it checks every 15 minutes). Your series keeps playing during those checks. It only pauses when there is an ad to watch.
 
 - **In the app window** (Windows, Mac and Ubuntu): tick **Keep playing episodes when the ads run out** under **Options**.
 - **Command line:** `python3 farmer.py options --keep-playing on` (or `off`).

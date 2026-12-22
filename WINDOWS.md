@@ -90,8 +90,8 @@ questions, and the program remembers how far it was. Then press the big
 > away. Otherwise it scrolls to find the banner, which can take a long time
 > when many episodes are unlocked.
 
-Rest the mouse on **phone**, **series**, **wall**, **chains** or **last
-unlock** at the top of the window to see what it means.
+Rest the mouse on **phone**, **series**, **wall**, **chains**, **unlocked** or
+**last unlock** at the top of the window to see what it means.
 
 ## Step 5 — Let it farm
 
@@ -104,8 +104,9 @@ unlock** at the top of the window to see what it means.
   **WAITING**. Nothing for you to do. To unlock the free chapters meanwhile,
   tick **Keep playing** (below); the top bar then shows **PLAYING**.
 - The top bar shows the state, the wall (last unlocked episode, such as
-  **E678**, counted through all seasons), and the chain count. The
-  **Activity** box shows what's happening.
+  **E678**, counted through all seasons), the chain count, and how many
+  episodes have been unlocked while farming. The **Activity** box shows
+  what's happening.
 - **To stop:** press **■ Stop**, or close the window. While farming, closing
   asks first whether to stop the farmer.
 

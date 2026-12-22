@@ -386,6 +386,8 @@ CKPT_DEFAULT = {
     "wedged_streak": 0,
     "last_unlock": 0,   # epoch: last tap on the ad button (starts the cooldown)
     "unlocked_at": 0,   # epoch: when episodes were last seen to unlock
+    "unlocked": 0,      # episodes unlocked while farming this series
+    "unlocked_to": 0,   # running number of the last episode counted there
     # Wall = last unlocked (season, episode). Seeded from config (the series
     # selector sets it from the app's cached episode list when it can read
     # it); None until known — the watcher then relies on the app's own
@@ -409,7 +411,7 @@ LIMIT_IDLE = False  # waiting out the daily limit without playing
 # still unlocked). One probe per interval costs at most a single ad cycle —
 # a real cap re-parks itself via the daily_limit sheet handler.
 QUOTA_PROBE_INTERVAL = 900
-QUOTA_PROBE_LIMIT = 240  # s one such test may look for the ad button
+QUOTA_PROBE_LIMIT = 480  # s one such test may look for the ad button
 
 def save_ckpt(st):
     try:
@@ -642,6 +644,10 @@ INAPP_AD_LIMIT = 240     # s one in-app video ad may run before its X shows
 
 def on_chain_tap():
     global LAST_UNLOCK_TAP
+    if probing_while_playing():
+        log("ad button found; pausing the episode")
+        pause_playback(dump())
+        time.sleep(1)
     CKPT["last_unlock"] = time.time()
     CKPT["chains"] = CKPT.get("chains", 0) + 1
     CKPT["hunt_swipes"] = 0
@@ -909,13 +915,22 @@ def learn_wall_from_sheet(xml):
     "Episodes 199–201 Unlocked"), always in running numbers. In a series with
     seasons they can't be turned into a season and episode (that needs the
     length of every season), so there they are kept beside the wall."""
-    m = re.search(r'text="Episodes? (?:[\d,]+\D{1,3})?(\d[\d,]*) Unlocked"', xml)
+    m = re.search(r'text="Episodes? (?:([\d,]+)\D{1,3})?(\d[\d,]*) Unlocked"', xml)
     if not m:
         return
     global LAST_UNLOCK_TAP
-    ep = int(m.group(1).replace(",", ""))
+    ep = int(m.group(2).replace(",", ""))
+    first = int((m.group(1) or m.group(2)).replace(",", ""))
     seasons = bool(CKPT.get("wall_season"))
-    if ep > (CKPT.get("wall_total" if seasons else "wall_ep") or 0):
+    before = CKPT.get("wall_total" if seasons else "wall_ep") or 0
+    # Counted apart from the wall, which the root scan can move first. Only
+    # what the sheet names: any episodes in between were unlocked elsewhere.
+    counted = CKPT.get("unlocked_to") or before
+    if ep > counted:
+        CKPT["unlocked"] = CKPT.get("unlocked", 0) + \
+            max(1, ep - max(first - 1, counted))
+        CKPT["unlocked_to"] = ep
+    if ep > before:
         CKPT["wall_total"] = ep
         if not seasons:
             CKPT["wall_season"], CKPT["wall_ep"] = 0, ep
@@ -1041,6 +1056,16 @@ def wrong_series(xml):
     set_state("NAVIGATING")
     return True
 
+def probing():
+    """Is the daily limit being tested (see QUOTA_PROBE_INTERVAL)?"""
+    return time.time() < CKPT.get("quiet_until", 0) and not limit_left()
+
+def probing_while_playing(ms=None):
+    """The same, with keep_playing on and something playing: the search then
+    leaves the player alone until there is an ad button to press."""
+    return probing() and config.keep_playing() and \
+        (ms or media_snapshot())["state"] in (3, 6, 8)
+
 def end_probe():
     """Testing the daily limit found no ad button (PocketFM may not show one
     then): back to waiting or playing, until the next test, rather than
@@ -1052,6 +1077,9 @@ def end_probe():
     CKPT["season_jumps"] = CKPT["hunt_swipes"] = 0
 
 def restart_app():
+    if probing_while_playing():  # a restart would stop the series
+        end_probe()
+        return
     CKPT["wedged_streak"] = CKPT.get("wedged_streak", 0) + 1
     log("wedged; cold-restarting app")
     adb("shell", "am", "force-stop", PKG)
@@ -1139,7 +1167,10 @@ def hunt_series(xml):
         and min((s, e) for s, e, _ in vis) > wall
     ms = media_snapshot()
     has_target_session = bool(SERIES_TITLE_RE.search(ms["desc"] or ""))
-    if (past_text or (past_rows and not has_target_session)) and not cta_here:
+    # (While a test runs beside the playing series, an ad between two episodes
+    # hides the session for a moment; that is no over-jump.)
+    if (past_text or (past_rows and not has_target_session)) and not cta_here \
+            and not probing_while_playing(ms):
         cur = current_season(xml)
         oj = CKPT.get("overjump_streak", 0) + 1
         CKPT["overjump_streak"] = oj
@@ -1182,15 +1213,19 @@ def hunt_series(xml):
             set_state("NAVIGATING")
             CKPT["quota_resume_at"] = 0
             CKPT["quota_set_at"] = 0
+            if probing_while_playing(ms):
+                log("looking for the ad button while the series plays")
+                recover_to_app(awake=True)  # a fresh page; this one is old
+                return None
         else:
             play_at_limit(xml, ms, has_target_session, left)
             return None
     # Banner on screen, or an app version with one long list: go for the banner
     # directly. Waiting for playback to get there could take hours.
-    # The same while testing a daily limit with keep_playing off.
-    quiet = time.time() < CKPT.get("quiet_until", 0) and not config.keep_playing()
-    direct = bool(cta_here or quiet or node_bounds(xml, SERIES_PAGE_RE))
-    if direct and ms["state"] == 3 and has_target_session:
+    # The same while testing a daily limit.
+    direct = bool(cta_here or probing() or node_bounds(xml, SERIES_PAGE_RE))
+    if direct and ms["state"] == 3 and has_target_session \
+            and not probing_while_playing(ms):
         log("episode playing; pausing it to go to the ad button")
         pause_playback(xml)
         time.sleep(1)
@@ -1472,7 +1507,11 @@ while True:
         if screen == "overlay":
             UNKNOWN_STREAK = 0  # each ad gets its own waiting time
             CKPT["quota_hits"] = 0  # an ad did load (tapping the CTA proves nothing)
-            CKPT["quiet_until"] = 0
+            # An ad between two episodes of the playing series says nothing
+            # about the limit; one after the ad button does.
+            if CKPT.get("last_unlock", 0) > \
+                    CKPT.get("quota_probe_at", 0) - QUOTA_PROBE_INTERVAL:
+                CKPT["quiet_until"] = 0
             handle_overlay(xml, f)
             # Mintegral/Cocos playables need ~20 cycles before their X-tap
             # rotation; resetting the counter here livelocked the countdown
@@ -1485,6 +1524,7 @@ while True:
         if screen == "next_ad":
             UNKNOWN_STREAK = 0
             OVERLAY_CYCLES = 0
+            CKPT["quiet_until"] = 0  # an offer is running, perhaps by hand
             BANNED_CLOSE.clear()
             n = re.search(r'text="(\d+/\d+)"', xml)
             if CKPT["state"] != "CHAIN" or (n and n.group(1) != AD_COUNT):
