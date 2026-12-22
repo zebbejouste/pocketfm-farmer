@@ -8,6 +8,8 @@ on:
 jobs:
   version:
     runs-on: ubuntu-latest
+    outputs:
+      intel: ${{ steps.intel.outputs.intel }}
     steps:
       - uses: actions/checkout@v4
       - name: The tag matches version.py
@@ -15,13 +17,20 @@ jobs:
           v=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' version.py)
           echo "tag $GITHUB_REF_NAME, version.py $v"
           [ "$GITHUB_REF_NAME" = "v$v" ]
+      - name: Is there an Intel Mac version already?
+        id: intel
+        run: |
+          if grep -q 'PocketFMFarmer-x86_64\.dmg$' .github/apple-dmg.sha256
+          then echo "intel=ready"; else echo "intel=build"; fi | tee -a "$GITHUB_OUTPUT"
 
   windows:
     needs: version
     uses: ./.github/workflows/build-windows.yml
 
+  # Only without one: GitHub can take very long to find a free Intel Mac.
   mac:
     needs: version
+    if: needs.version.outputs.intel == 'build'
     uses: ./.github/workflows/build-mac.yml
 
   ubuntu:
@@ -29,7 +38,11 @@ jobs:
     uses: ./.github/workflows/build-linux.yml
 
   release:
-    needs: [windows, mac, ubuntu]
+    needs: [version, windows, mac, ubuntu]
+    if: >-
+      !cancelled() && needs.windows.result == 'success' &&
+      needs.ubuntu.result == 'success' && (needs.mac.result == 'success' ||
+      (needs.mac.result == 'skipped' && needs.version.outputs.intel == 'ready'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -41,10 +54,12 @@ jobs:
           path: files
           merge-multiple: true
 
-      - name: Add the Apple chip version, built on a Mac
+      - name: Add the versions built on a Mac
         run: |
           git fetch -q --depth 1 origin apple-dmg
-          git show FETCH_HEAD:PocketFMFarmer-arm64.dmg > files/PocketFMFarmer-arm64.dmg
+          while read -r _ f; do
+            git show "FETCH_HEAD:$f" > "files/$f"
+          done < .github/apple-dmg.sha256
           cd files && sha256sum -c ../.github/apple-dmg.sha256
 
       - name: Publish

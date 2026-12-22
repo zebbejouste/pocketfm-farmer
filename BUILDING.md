@@ -26,14 +26,18 @@ build a Windows exe **on Windows**, so pick one of these routes:
 2. On an Apple chip Mac, build the Apple chip version from that commit with
    `bash build-mac.command` (see [Mac: the .dmg](#mac-the-dmg)). GitHub rarely
    has an Apple chip machine free, so this version always comes from a Mac.
-3. Push `dist/PocketFMFarmer-arm64.dmg`, as the only file, to a branch named
-   `apple-dmg`. Put its checksum in `.github/apple-dmg.sha256`, in the form
+   If you have an Intel Mac too, build the Intel version on it the same way:
+   GitHub sometimes finds no free Intel Mac either, and then the release stops.
+3. Push `dist/PocketFMFarmer-arm64.dmg`, and `PocketFMFarmer-x86_64.dmg` if you
+   built it, as the only files, to a branch named `apple-dmg`. Put a line for
+   each in `.github/apple-dmg.sha256`, in the form
    `<checksum>  PocketFMFarmer-arm64.dmg` (from `shasum -a 256`), and commit.
 4. Push a tag that matches `version.py`, such as `v1.8` (the release stops if
-   they differ). The workflow **Release** builds the Windows, Intel Mac and
-   Ubuntu versions, checks that they start, adds the Apple chip file once its
-   checksum matches, and publishes all four with the text in
-   `.github/release-notes.md`. The `apple-dmg` branch can be deleted afterwards.
+   they differ). The workflow **Release** builds the Windows and Ubuntu versions
+   (and the Intel Mac one, if you didn't add it), checks that they start, adds
+   the files from the Macs once their checksums match, and publishes all four
+   with the text in `.github/release-notes.md`. Once they are published, the
+   `apple-dmg` branch can be deleted.
 
 The download links in the guides point to the latest release.
 
