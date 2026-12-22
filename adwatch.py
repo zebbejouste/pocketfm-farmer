@@ -191,6 +191,21 @@ def dump(retries=3):
         time.sleep(3)
     return ""
 
+def screen_text(xml, limit=300):
+    """The words on screen, for the log: each element's text or description
+    in screen order, without repeats. A sheet the farmer does not know (for
+    example a new wording of a limit) can then be read in the log."""
+    seen, words = set(), []
+    for m in re.finditer(r"<node[^>]*>", xml):
+        for attr in ("text", "content-desc"):
+            v = re.search(r'\s' + attr + r'="([^"]*)"', m.group(0))
+            w = " ".join(html.unescape(v.group(1)).split()) if v else ""
+            if w and w not in seen:
+                seen.add(w)
+                words.append(w)
+    said = " | ".join(words) or "(no text)"
+    return said if len(said) <= limit else said[:limit - 1] + "\u2026"
+
 def node_bounds(xml, pattern):
     """Return (cx, cy) of first node whose attributes match regex pattern, else None."""
     for m in re.finditer(r"<node[^>]*>", xml):
@@ -608,6 +623,7 @@ STALL_TICKS = 0
 OVERLAY_CYCLES = 0
 UNKNOWN_STREAK = 0
 UNKNOWN_SINCE = 0.0  # when the current run of unknown screens began
+UNKNOWN_SAID = ""    # the words of the last unknown screen logged
 HOME_TAPS = 0
 AD_COUNT = ""        # "3/12" on the last between-ads sheet
 LOAD_FAIL_WAITS = (60, 120, 300, 600)  # s between tries when no ad loads
@@ -1403,6 +1419,10 @@ while True:
                 log("unknown screen (1); re-dumping (render race)")
                 time.sleep(6)
                 continue
+            said = screen_text(xml)
+            if said != UNKNOWN_SAID:
+                UNKNOWN_SAID = said  # once per screen, not on every retry
+                log(f"unknown screen says: {said}")
             log(f"unknown screen ({UNKNOWN_STREAK}); Back, then recover")
             adb("shell", "input", "keyevent", "4")
             time.sleep(4)
