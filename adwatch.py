@@ -409,6 +409,7 @@ LIMIT_IDLE = False  # waiting out the daily limit without playing
 # still unlocked). One probe per interval costs at most a single ad cycle —
 # a real cap re-parks itself via the daily_limit sheet handler.
 QUOTA_PROBE_INTERVAL = 900
+QUOTA_PROBE_LIMIT = 240  # s one such test may look for the ad button
 
 def save_ckpt(st):
     try:
@@ -1040,6 +1041,16 @@ def wrong_series(xml):
     set_state("NAVIGATING")
     return True
 
+def end_probe():
+    """Testing the daily limit found no ad button (PocketFM may not show one
+    then): back to waiting or playing, until the next test, rather than
+    searching on and on."""
+    log("no ad button found; waiting for the daily limit again")
+    CKPT["quota_resume_at"] = CKPT["quiet_until"]
+    CKPT["quota_set_at"] = time.time()
+    CKPT["quiet_until"] = CKPT["wedged_streak"] = 0
+    CKPT["season_jumps"] = CKPT["hunt_swipes"] = 0
+
 def restart_app():
     CKPT["wedged_streak"] = CKPT.get("wedged_streak", 0) + 1
     log("wedged; cold-restarting app")
@@ -1047,13 +1058,8 @@ def restart_app():
     time.sleep(3)
     recover_to_app()
     set_state("NAVIGATING")
-    if time.time() < CKPT.get("quiet_until", 0) and not config.keep_playing():
-        # Testing the daily limit found no ad button: back to waiting, until
-        # the next test, rather than searching on and on.
-        log("no ad button found; waiting for the daily limit again")
-        CKPT["quota_resume_at"] = CKPT["quiet_until"]
-        CKPT["quota_set_at"] = time.time()
-        CKPT["quiet_until"] = CKPT["wedged_streak"] = 0
+    if time.time() < CKPT.get("quiet_until", 0):
+        end_probe()
         return
     # Quota dry: hand off to the playback keeper
     if CKPT["wedged_streak"] >= 6 and time.time() - LAST_UNLOCK_TAP > 1800:
@@ -1109,6 +1115,10 @@ def hunt_series(xml):
     # Before the over-jump guard: which rows are in sight is of no interest
     # while waiting.
     if idle_at_limit(xml):
+        return None
+    if time.time() < CKPT.get("quiet_until", 0) and time.time() > \
+            CKPT["quota_probe_at"] - QUOTA_PROBE_INTERVAL + QUOTA_PROBE_LIMIT:
+        end_probe()
         return None
     # Over-jump guard: two signals that we're past the wall —
     #  a) the app's own "unlocks when you complete season XX" text, or
