@@ -1,4 +1,10 @@
-**What's new in 1.5**
+**What's new in 1.6**
+
+- **The last unlocked episode stays current.** In a series with seasons, **wall** at the top of the window could be hours out of date, although the episodes were being unlocked. It now changes after every round of ads and shows PocketFM's own episode number, such as **E678**, which counts through all seasons.
+- **The time of the last unlock is right too,** for the same reason.
+- **Less waiting between rounds.** In those series, the farmer sometimes waited up to 90 seconds before it started the next round. Now it starts as soon as PocketFM says the episodes are unlocked.
+
+**What was new in 1.5**
 
 - **Playing episodes when the ads run out is now your choice, and it's off by default.** Before, the farmer played your series by itself once you reached the daily ad limit. Now it waits, and starts farming again by itself when ads are back. **If you want it to play as before, turn it on again after updating:** tick **Keep playing episodes when the ads run out** under **Options**.
 - **Why you might turn it on:** listening on while you wait unlocks the free chapters. Your place in the series moves on while it plays. You can tick or untick it at any time, also while farming.
