@@ -657,6 +657,8 @@ def cmd_doctor(a):
              "normal control (" + (
                  "python3 farmer.py options --install-uiautomator2" if ok else
                  "pip install uiautomator2") + ")")
+    line(True, "keep-playing option: "
+         + ("on" if config.option(cfg, "keep_playing") else "off"))
     line(bool(s["title"] and s["show_hash"]),
          f"series configured: {s['title']!r}" if s["title"] else
          "series NOT configured (run: python3 farmer.py series)")
@@ -676,7 +678,7 @@ def _root_granted(serial):
 
 
 def cmd_options(a):
-    for name in ("uiautomator2", "root"):
+    for name in ("uiautomator2", "root", "keep_playing"):
         want = getattr(a, name)
         if want:
             config.set_option(name, want == "on")
@@ -711,8 +713,8 @@ def cmd_options(a):
         config.set_option("uiautomator2", True)
         say("installed and working")
     cfg = config.load()
-    for name in ("uiautomator2", "root"):
-        say(f"{name:13}: {'on' if config.option(cfg, name) else 'off'}")
+    for name in ("uiautomator2", "root", "keep_playing"):
+        say(f"{name.replace('_', '-'):13}: {'on' if config.option(cfg, name) else 'off'}")
     if a.uiautomator2 == "on" and not config.uiautomator2_available():
         say("note: uiautomator2 is not installed yet (pip install uiautomator2)")
     elif a.uiautomator2 == "on":
@@ -720,6 +722,13 @@ def cmd_options(a):
             "(--install-uiautomator2 puts it there)")
     if a.uiautomator2 or a.root:
         say("a running farmer picks this up after a restart")
+    if a.keep_playing == "on":
+        say("when no ads are available, the farmer plays your series.")
+        say(config.KEEP_PLAYING_WHY)
+    elif a.keep_playing == "off":
+        say("when no ads are available, the farmer waits without playing")
+    if a.keep_playing:
+        say("a running farmer picks this up by itself")
 
 
 def cmd_install_service(a):
@@ -816,6 +825,9 @@ def main():
                    help="faster taps and screen reads")
     p.add_argument("--root", choices=("on", "off"),
                    help="read PocketFM's cached episode list with su")
+    p.add_argument("--keep-playing", choices=("on", "off"),
+                   help="play the series while no ads are available, to "
+                        "unlock the free chapters")
     p.add_argument("--install-uiautomator2", action="store_true",
                    help="copy its script to the phone and switch it on")
     p.add_argument("--remove-uiautomator2", action="store_true",

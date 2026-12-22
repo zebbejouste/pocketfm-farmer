@@ -13,6 +13,7 @@
   },
   "options": {
     "uiautomator2": false,
-    "root": false
+    "root": false,
+    "keep_playing": false
   }
 }

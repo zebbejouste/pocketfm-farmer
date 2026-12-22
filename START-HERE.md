@@ -189,15 +189,26 @@ program remembers how far each series got.
   lines
 - `python3 farmer.py --version` — shows which version you have
 - PocketFM allows a limited number of ads per day. When the limit is reached
-  the farmer automatically switches to just playing your series, and resumes
-  farming after midnight. This is normal — no action needed
+  the farmer waits, and resumes farming after midnight. This is normal — no
+  action needed. It can play your series meanwhile: see **Keep playing** below
 
 ---
 
-## Optional features (both off unless you turn them on)
+## Optional features (all off unless you turn them on)
 
-Most people don't need either one. Change them while farming is stopped. The
-[README](README.md#optional-features) explains each in full.
+Change **Faster control** and **Use root** while farming is stopped; most
+people don't need them. The [README](README.md#optional-features) explains
+each in full.
+
+- **Keep playing** plays your series once the ads run out, until the farmer
+  can watch ads again. The reason is to unlock the free chapters: listening on
+  while you wait unlocks them. You can switch it at any time:
+
+  ```
+  python3 farmer.py options --keep-playing on
+  ```
+
+  To turn it off: `python3 farmer.py options --keep-playing off`
 
 - **Faster control** reads and taps the screen much faster, and finds more ad
   close buttons. It works on every phone and doesn't need root. It copies one

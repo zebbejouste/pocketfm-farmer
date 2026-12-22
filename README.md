@@ -2,7 +2,7 @@
 
 **Unlocks PocketFM episodes for you by watching the "unlock with ads" offers on your own Android phone.**
 
-Plug in your phone, pick a series and press Start. The program taps through the ads, closes them when they finish, and carries on to the next offer. When the daily ad limit is reached, it plays your series until the limit resets.
+Plug in your phone, pick a series and press Start. The program taps through the ads, closes them when they finish, and carries on to the next offer. When the daily ad limit is reached, it waits for the limit to reset. If you like, it can keep playing your series meanwhile, to unlock the free chapters.
 
 ![The PocketFM Farmer window](docs/screenshot.png)
 
@@ -140,7 +140,7 @@ If an ad is already playing when you start, the farmer lets it finish instead of
 
 - **Keep the phone plugged in, and don't use it.** The program is controlling the screen.
 - **Keep the computer awake.** On Windows, leave the program window open too.
-- **The daily limit is normal.** PocketFM caps ads per day. The program notices, plays your series instead, and starts again after the limit resets.
+- **The daily limit is normal.** PocketFM caps ads per day. The program notices, waits, and starts again after the limit resets. To have it play your series meanwhile, turn on [Keep playing](#keep-playing).
 
 The top of the window shows what's going on:
 
@@ -148,13 +148,25 @@ The top of the window shows what's going on:
 |---|---|
 | **STOPPED** | Nothing is running. |
 | **FARMING** | Looking for offers or watching ads. |
-| **PLAYING (keeper)** | No offers right now, so it's playing your series for 45 minutes before checking again. |
+| **WAITING** | No offers right now. It checks again by itself, after 45 minutes at most. |
+| **PLAYING (keeper)** | The same, but playing your series meanwhile, because [Keep playing](#keep-playing) is on. |
 | **wall** | The last episode you've unlocked. |
 | **chains** | How many unlock offers it has started. |
 
 ## Optional features
 
-Both are **off** until you turn them on. Most people don't need them.
+All three are **off** until you turn them on.
+
+### Keep playing
+
+PocketFM only gives out a limited number of ads a day. With **Keep playing** on, the farmer plays your series once the ads run out, until it can watch ads again. **The reason to do this is to unlock the free chapters:** listening on while you wait unlocks them.
+
+Your place in the series moves on while it plays. With it off, the farmer waits without playing. Farming starts again by itself either way.
+
+- **In the app window** (Windows, Mac and Ubuntu): tick **Keep playing episodes when the ads run out** under **Options**.
+- **Command line:** `python3 farmer.py options --keep-playing on` (or `off`).
+
+You can switch it at any time, also while farming. A running farmer follows within about a minute.
 
 ### Faster control (uiautomator2)
 
@@ -227,7 +239,7 @@ To check it later, press **Check health**, or run `python3 farmer.py doctor`. It
 
 Untick **Use root**, or run `python3 farmer.py options --root off`. Nothing in PocketFM needs undoing. If you like, you can also take root away from **Shell** in your root app.
 
-If farming is already running, press **Stop**, then **Start**, after changing an option.
+If farming is already running, press **Stop**, then **Start**, after changing **Faster control** or **Use root**.
 
 ## Troubleshooting
 
@@ -277,7 +289,7 @@ For Linux and Mac. Run each one as `python3 farmer.py <command>`.
 |---|---|
 | `connect [serial or ip:port]` | Pairs with the phone and keeps its screen awake while charging |
 | `series` | Chooses the series to farm |
-| `options` | Shows the optional features, or switches them with `--uiautomator2 on/off` and `--root on/off` |
+| `options` | Shows the optional features, or switches them with `--keep-playing on/off`, `--uiautomator2 on/off` and `--root on/off` |
 | `run` | Farms in this terminal until you press Ctrl+C |
 | `status` | Shows settings, what's running and recent log lines |
 | `stop` | Stops everything |
@@ -291,7 +303,7 @@ For Linux and Mac. Run each one as `python3 farmer.py <command>`.
 | Variable | Purpose |
 |---|---|
 | `ADB_SERIAL`, `ADB_WIFI` | Use a specific phone without editing `config.json` |
-| `KEEPER_WINDOW` | How long to play the series when offers run out, in seconds (default 2700) |
+| `KEEPER_WINDOW` | How long to wait, or play the series, when offers run out, in seconds (default 2700) |
 | `ADB_LOG` | Where to write the main log |
 
 </details>
@@ -305,7 +317,7 @@ The program controls the phone with `adb`, Google's standard Android tool. It re
 | `pocketfm_farmer.py`, `gui.py` | The app with the window |
 | `farmer.py`, `supervisor.sh` | The command-line version and its background loop |
 | `adwatch.py` | Finds offers, works through the ads and recovers when something goes wrong |
-| `keeper.py` | Plays the series when there are no offers |
+| `keeper.py` | Waits when there are no offers, and plays the series if Keep playing is on |
 | `edge_scan.py` | Finds your last unlocked episode from PocketFM's saved list (needs root) |
 | `devui.py` | Faster control through uiautomator2 |
 | `config.py` | Settings; see `config.example.json` |

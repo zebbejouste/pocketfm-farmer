@@ -12,6 +12,9 @@ What it does, every POLL_SECONDS:
 If something is wrong it takes the smallest fix first (media key -> on-screen
 play button -> reopen the series) and backs off when fixes keep failing.
 
+It only plays while the "keep_playing" option is on. While it is off, the keeper
+leaves the phone alone and waits; switching the option works at any time.
+
 It does no ad handling of any kind and does not interact with offer/unlock buttons.
 
 Target series and device come from config.json (see farmer.py); every value can
@@ -85,6 +88,7 @@ PLAY_XY = env_xy("PLAY_XY", "")
 MINI_XY = env_xy("MINI_XY", "")
 
 POLL_SECONDS = int(env("POLL_SECONDS", "60"))
+OPTION_POLL = 5  # s between looks at the keep_playing option
 MAX_BACKOFF = int(env("MAX_BACKOFF_SECONDS", "600"))
 STALL_TICKS_NUDGE = int(env("STALL_TICKS_NUDGE", "2"))
 STALL_TICKS_REOPEN = int(env("STALL_TICKS_REOPEN", "4"))
@@ -544,6 +548,16 @@ class Keeper:
             self.p.adb.key(KEY_MEDIA_PLAY)
         return self._done(True, "possible stall")
 
+    def go_idle(self):
+        """The option is off: stop what is playing, once, then leave the
+        phone alone."""
+        if self.playing_now():
+            log.info("pausing playback")
+            self.p.adb.key(KEY_MEDIA_PAUSE)
+        self.stall_ticks = 0
+        self.last_position = None
+        self._done(True, "waiting (keep playing is off)")
+
     def _done(self, ok, status):
         self.last_status = status if ok else f"failed: {status}"
         if ok:
@@ -602,9 +616,19 @@ def main():
     keeper = Keeper(phone)
     log.info("=== playback keeper started (pkg=%s) ===", PKG)
     sd_notify("READY=1")
+    idle = False
     while True:
+        play = config.keep_playing()
         try:
-            keeper.tick()
+            if play:
+                if idle:
+                    log.info("keep playing was switched on")
+                idle = False
+                keeper.tick()
+            elif not idle:
+                log.info("keep playing is off; waiting without playing")
+                keeper.go_idle()
+                idle = True
         except DeviceUnavailable as e:
             keeper._done(False, str(e))
             log.warning("%s", e)
@@ -612,7 +636,9 @@ def main():
             keeper._done(False, f"error {e!r}")
             log.exception("tick error")
         sd_notify("WATCHDOG=1")
-        time.sleep(keeper.sleep_time())
+        wake_at = time.time() + (OPTION_POLL if idle else keeper.sleep_time())
+        while time.time() < wake_at and config.keep_playing() == play:
+            time.sleep(min(OPTION_POLL, max(0, wake_at - time.time())))
 
 
 if __name__ == "__main__":

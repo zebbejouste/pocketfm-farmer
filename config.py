@@ -20,9 +20,10 @@ config.json layout:
     "wall_season": null, # last unlocked season (set by the series selector /
     "wall_ep":     null  # edge scanner; null until known)
   },
-  "options": {             # both off unless the user turns them on
+  "options": {             # all off unless the user turns them on
     "uiautomator2": false, # faster taps / screen reads through a phone helper
-    "root":         false  # read PocketFM's episode cache with su (read-only)
+    "root":         false, # read PocketFM's episode cache with su (read-only)
+    "keep_playing": false  # play the series while no ads are available
   }
 }
 """
@@ -127,7 +128,7 @@ _DEFAULTS = {
     "device": {"serial": "", "wifi": "", "auto": True},
     "series": {"title": "", "show_hash": "", "deeplink": "",
                "wall_season": None, "wall_ep": None},
-    "options": {"uiautomator2": False, "root": False},
+    "options": {"uiautomator2": False, "root": False, "keep_playing": False},
     # every series set up so far, newest first: {"show_hash", "title"}
     "library": {"shows": []},
 }
@@ -324,6 +325,12 @@ def set_option(name, on):
     save(cfg)
 
 
+def keep_playing():
+    """Play the series while no ads are available? Read from disk each time,
+    so switching it takes effect in a farmer that is already running."""
+    return option(load(), "keep_playing")
+
+
 def uiautomator2_available():
     """Is the optional package installed (or bundled in this exe)?"""
     try:
@@ -331,6 +338,10 @@ def uiautomator2_available():
     except (ImportError, ValueError):
         return False
 
+
+KEEP_PLAYING_WHY = (
+    "Why: PocketFM only gives out a limited number of ads a day. Listening "
+    "on while you wait for more unlocks the free chapters.")
 
 U2_ABOUT = """\
 What it is: uiautomator2 is a free, open-source tool for controlling an \

@@ -2,7 +2,8 @@
 """gui.py — tkinter frontend for PocketFMFarmer (Windows, Linux and Mac).
 
 The GUI *is* the supervisor: Start spawns the adwatch worker; when it exits
-cleanly (offers dry) a keeper playback window runs, then farming resumes —
+cleanly (offers dry) a keeper window runs, which plays the series if the
+keep_playing option is on and otherwise waits; then farming resumes —
 the same cycle supervisor.sh runs on Linux/mac, in-process here.
 
 All adb/subprocess work happens in worker threads; widget updates are
@@ -465,7 +466,9 @@ class App:
                 "STOPPED: not farming.\n"
                 "NAVIGATING: looking for the ad button.\n"
                 "CHAIN: watching a round of ads.\n"
-                "PLAYING: playing the series between rounds.")
+                "PLAYING: playing the series between rounds.\n"
+                "WAITING: no ads available right now; it starts again by "
+                "itself.")
         for var, caption, about in (
                 (self.var_phone, "the phone in use",
                  "The phone the farmer controls, shown by its serial number "
@@ -571,11 +574,23 @@ class App:
                   "PocketFM's daily ad cap is handled automatically."
                   ).pack(side="left", padx=12)
 
-        # optional features, both off by default
+        # optional features, all off by default
         f_opt = ttk.LabelFrame(self.root, text="Options")
         f_opt.pack(fill="x", **pad)
         self.var_u2 = tk.BooleanVar(value=False)
         self.var_root = tk.BooleanVar(value=False)
+        self.var_keep = tk.BooleanVar(value=False)
+        cb = ttk.Checkbutton(
+            f_opt, variable=self.var_keep, command=self._toggle_keep,
+            text="Keep playing episodes when the ads run out — "
+                 "unlocks the free chapters while you wait")
+        cb.pack(anchor="w", padx=8, pady=(4, 0))
+        Tooltip(cb, "When you reach the daily ad limit, or no ads are "
+                "available, the farmer plays your series until it can watch "
+                "ads again.\n\n" + config.KEEP_PLAYING_WHY + "\n\nYour place "
+                "in the series moves on while it plays.\n\nWithout it, the "
+                "farmer waits without playing. Farming starts again by itself "
+                "either way. You can tick or untick this while farming.")
         cb = ttk.Checkbutton(
             f_opt, variable=self.var_u2, command=self._toggle_u2,
             text="Faster control — reads and taps the screen faster, and "
@@ -638,6 +653,7 @@ class App:
             self.wifi_entry.insert(0, d["wifi"])
         self.var_u2.set(config.option(cfg, "uiautomator2"))
         self.var_root.set(config.option(cfg, "root"))
+        self.var_keep.set(config.option(cfg, "keep_playing"))
         s = config.series(cfg)
         if s["title"]:
             self._show_title(s["title"])
@@ -1101,6 +1117,14 @@ class App:
 
     # ---- options panel
 
+    def _toggle_keep(self):
+        on = self.var_keep.get()
+        config.set_option("keep_playing", on)
+        self._event("keep playing: on — when the ads run out, the farmer plays "
+                    "your series to unlock the free chapters" if on else
+                    "keep playing: off — when the ads run out, the farmer "
+                    "waits without playing")
+
     def _toggle_u2(self):
         on = self.var_u2.get()
         if self._u2_busy:
@@ -1527,15 +1551,21 @@ class App:
                           "starting (is the CLI running too?)")
                 break
             if rc == 0:
-                self.q.put(("state", "PLAYING (keeper)"))
-                self._log("offers dry — playback window for %d s, then "
-                          "farming resumes" % KEEPER_WINDOW)
+                self._log("no ads available — farming resumes in %d min"
+                          % round(KEEPER_WINDOW / 60))
+                playing = None
                 deadline = time.time() + KEEPER_WINDOW
                 kproc = _spawn(worker_cmd("keeper"))
                 with self.proc_lock:
                     self.proc = kproc
                 while time.time() < deadline and not self.stop.is_set() \
                         and kproc.poll() is None:
+                    # the keeper follows the option too, within seconds
+                    want = config.keep_playing()
+                    if want != playing:
+                        playing = want
+                        self.q.put(("state", "PLAYING (keeper)" if playing
+                                    else "WAITING"))
                     time.sleep(1)
                 with self.proc_lock:
                     self.proc = None
@@ -1619,6 +1649,8 @@ class App:
             self._event("[WARN] faster control (uiautomator2): on, but not "
                         "installed on the phone — using the slower normal "
                         "control")
+        self._event("[ok  ] keep playing when the ads run out: "
+                    + ("on" if config.option(cfg, "keep_playing") else "off"))
         s = config.series(cfg)
         self._event("[ok  ] series configured: %s" % s["title"]
                     if s["title"] and s["show_hash"] else

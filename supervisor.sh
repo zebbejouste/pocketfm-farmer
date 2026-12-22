@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # supervisor.sh — run the farmer around the clock: farm while ad offers exist,
-# fall back to a playback window when the ads run dry, then resume farming.
+# take a break when the ads run dry, then resume farming.
 #
 # adwatch.py exits rc=0 when the offers are dry; the supervisor then runs
 # keeper.py for KEEPER_WINDOW seconds (default 2700 = 45 min) before
-# resuming. Only one supervisor may run per checkout (flock on
+# resuming. It plays the series only with the keep_playing option on, and
+# otherwise just waits. Only one supervisor may run per checkout (flock on
 # .supervisor.lock). Stop it with SIGTERM/SIGINT (farmer.py stop does this
 # and forwards the signal to the running child).
 

@@ -99,21 +99,31 @@ unlock** at the top of the window to see what it means.
   starts tapping through the ad unlocks by itself.
 - **Don't use the phone** while farming — the program is driving the screen.
 - PocketFM allows a limited number of ads per day. When the limit is reached
-  the program automatically switches to just playing your series, and
-  resumes farming after midnight. Nothing for you to do.
+  the program waits, and resumes farming after midnight. Nothing for you to
+  do. To unlock the free chapters meanwhile, tick **Keep playing** (below).
 - The top bar shows the state, the wall (last unlocked episode), and the
   chain count. The **Activity** box shows what's happening.
 - **To stop:** press **■ Stop**, or close the window. While farming, closing
   asks first whether to stop the farmer.
 
-## Options (both off by default)
+## Options (all off by default)
 
-Most people don't need either one. Rest the mouse on an option to see
+Most people don't need **Faster control** or **Use root**. Rest the mouse on an option to see
 everything it turns on. The [README](README.md#optional-features) has the
 full details.
 
 If farming is already running, press **Stop**, then **Start**, after
-changing an option.
+changing one of those two. **Keep playing** works right away.
+
+### Keep playing episodes when the ads run out
+
+PocketFM only gives out a limited number of ads a day. With this ticked, the
+farmer plays your series once the ads run out, until it can watch ads again.
+**The reason is to unlock the free chapters:** listening on while you wait
+unlocks them. Your place in the series moves on while it plays.
+
+Without it, the farmer waits without playing. You can tick or untick it at
+any time, also while farming.
 
 ### Faster control (uiautomator2)
 

@@ -9,6 +9,7 @@ States:
                button at the unlock edge
   CHAIN      — CTA tapped; overlay(s) cycling; closing end-cards
   PLAYING    — media playing, nothing actionable; wait
+  WAITING    — daily ad limit reached and the keep_playing option is off
   RECOVER    — screen unknown / other app / ANR: back, then deep-link relaunch
 
 The target series and the device come from config.json (see farmer.py).
@@ -380,7 +381,10 @@ CKPT_DEFAULT = {
     "quota_resume_at": 0,  # epoch: when the daily ad limit resets (0 = farming allowed)
     "quota_set_at": 0,     # when the limit sheet was last parsed (gate lapses at the next midnight)
     "quota_probe_at": 0,   # epoch: next periodic probe of a parked gate (0 = probe now)
+    "quiet_until": 0,      # epoch: a probe cleared the gate, but no ad has loaded yet
 }
+
+LIMIT_IDLE = False  # waiting out the daily limit without playing
 
 # While a daily-limit gate is parked, re-test it this often: the sheet can lie
 # (observed: a round "18 hours (64800s)" gate parked 13h while banner ads
@@ -912,6 +916,48 @@ TITLE_ALIASES = set()  # other spellings the app uses for the series title
 def _norm_title(t):
     return re.sub(r"[\W_]+", " ", html.unescape(t or "")).strip().casefold()
 
+def limit_left():
+    """Seconds the daily ad limit still has to run; 0 when farming is allowed."""
+    now = time.time()
+    qr, qset = CKPT.get("quota_resume_at", 0), CKPT.get("quota_set_at", 0)
+    if now < qr and now < (midnight_after(qset) + 600 if qset else qr):
+        return max(1, int(qr - now))
+    return 0
+
+def idle_at_limit(xml):
+    """Daily limit reached and the keep_playing option is off: wait without
+    playing. Returns False when hunt_series should carry on instead."""
+    global LIMIT_IDLE
+    left = limit_left()
+    if not left:
+        LIMIT_IDLE = False
+        if CKPT["state"] == "WAITING":
+            set_state("NAVIGATING")
+        return False
+    if config.keep_playing():
+        if LIMIT_IDLE:
+            LIMIT_IDLE = False
+            log("keep playing was switched on")
+            ms = media_snapshot()
+            if not SERIES_TITLE_RE.search(ms["desc"] or ""):
+                # nothing to resume: the keeper opens the series and plays it
+                log("exiting for playback keeper")
+                raise SystemExit(0)
+        return False
+    if time.time() >= CKPT.get("quota_probe_at", 0):
+        return False  # hunt_series tests whether ads are back
+    if not LIMIT_IDLE:
+        LIMIT_IDLE = True
+        # Only once, so the user can still press play themselves
+        ms = media_snapshot()
+        if ms["state"] == 3 and SERIES_TITLE_RE.search(ms["desc"] or ""):
+            pause_playback(xml)
+    set_state("WAITING")
+    log(f"daily limit active ({left}s left); waiting without playing "
+        "(keep playing is off)")
+    time.sleep(30)
+    return True
+
 def wrong_series(xml):
     """True if this is another series' page (e.g. the one farmed before was
     still open and the link did not get through); the right one is then
@@ -947,6 +993,14 @@ def restart_app():
     time.sleep(3)
     recover_to_app()
     set_state("NAVIGATING")
+    if time.time() < CKPT.get("quiet_until", 0) and not config.keep_playing():
+        # Testing the daily limit found no ad button: back to waiting, until
+        # the next test, rather than searching on and on.
+        log("no ad button found; waiting for the daily limit again")
+        CKPT["quota_resume_at"] = CKPT["quiet_until"]
+        CKPT["quota_set_at"] = time.time()
+        CKPT["quiet_until"] = CKPT["wedged_streak"] = 0
+        return
     # Quota dry: hand off to the playback keeper
     if CKPT["wedged_streak"] >= 6 and time.time() - LAST_UNLOCK_TAP > 1800:
         log("repeated wedged restarts without offers; exiting for playback keeper")
@@ -998,6 +1052,10 @@ def hunt_series(xml):
     Returns False to signal 'mini-player blocking, retry shortly'."""
     if wrong_series(xml):
         return None
+    # Before the over-jump guard: which rows are in sight is of no interest
+    # while waiting.
+    if idle_at_limit(xml):
+        return None
     # Over-jump guard: two signals that we're past the wall —
     #  a) the app's own "unlocks when you complete season XX" text, or
     #  b) every visible episode label beyond the recorded wall episode
@@ -1047,10 +1105,8 @@ def hunt_series(xml):
     # sheet. Keep the re-watch running (episodes auto-advance); when the
     # pointer reaches the wall the banner appears but we don't tap it until
     # quota_resume_at passes — then hunting/chains resume on their own.
-    qr = CKPT.get("quota_resume_at", 0)
-    qset = CKPT.get("quota_set_at", 0)
-    if time.time() < qr and time.time() < (midnight_after(qset) + 600 if qset else qr):
-        left = int(qr - time.time())
+    left = limit_left()
+    if left:
         now = time.time()
         if now >= CKPT.get("quota_probe_at", 0):
             # Probe the gate: clear it and fall through to the normal CTA
@@ -1058,6 +1114,8 @@ def hunt_series(xml):
             # daily_limit sheet handler; a phantom one starts farming.
             CKPT["quota_probe_at"] = now + QUOTA_PROBE_INTERVAL
             log(f"daily limit nominal ({left}s); probing real cap — gate cleared for one attempt")
+            CKPT["quiet_until"] = CKPT["quota_resume_at"]
+            set_state("NAVIGATING")
             CKPT["quota_resume_at"] = 0
             CKPT["quota_set_at"] = 0
         else:
@@ -1072,7 +1130,9 @@ def hunt_series(xml):
             return None
     # Banner on screen, or an app version with one long list: go for the banner
     # directly. Waiting for playback to get there could take hours.
-    direct = bool(cta_here or node_bounds(xml, SERIES_PAGE_RE))
+    # The same while testing a daily limit with keep_playing off.
+    quiet = time.time() < CKPT.get("quiet_until", 0) and not config.keep_playing()
+    direct = bool(cta_here or quiet or node_bounds(xml, SERIES_PAGE_RE))
     if direct and ms["state"] == 3 and has_target_session:
         log("episode playing; pausing it to go to the ad button")
         pause_playback(xml)
@@ -1288,6 +1348,7 @@ log(f"faster control (uiautomator2): {U2.status}; "
     f"root: {'on' if config.option(CFG, 'root') else 'off'}")
 log(f"resumed checkpoint: {CKPT}")
 set_state(CKPT["state"])
+LIMIT_IDLE = CKPT["state"] == "WAITING"
 STARTED_AT = time.time()
 HAND_STARTED_WINDOW = 600  # s after start in which a running ad counts as an offer
 LAST_PROGRESS = 0.0
@@ -1354,6 +1415,7 @@ while True:
         if screen == "overlay":
             UNKNOWN_STREAK = 0  # each ad gets its own waiting time
             CKPT["quota_hits"] = 0  # an ad did load (tapping the CTA proves nothing)
+            CKPT["quiet_until"] = 0
             handle_overlay(xml, f)
             # Mintegral/Cocos playables need ~20 cycles before their X-tap
             # rotation; resetting the counter here livelocked the countdown
@@ -1503,13 +1565,14 @@ while True:
             continue
         if screen == "daily_limit":
             # Chain finished on the daily streak (e.g. 8/8) and the app says
-            # when ads return. Resume playback NOW; store the reset time and
-            # let hunt_series sit on playback until then.
+            # when ads return. Store the reset time and let hunt_series wait
+            # until then; with keep_playing on, resume playback NOW.
             # Keep the FIRST estimate: the coin sheet's "3 hours" is static
             # text, so re-parsing every cycle would push quota_resume_at past
             # the real reset and idle hours after it.
             mm = re.search(r'text="Come back in ([^"]+)"', xml)
             wait_s = parse_comeback(mm.group(1)) if mm else 3600
+            play = config.keep_playing()
             now = time.time()
             qset = CKPT.get("quota_set_at", 0)
             if not qset or now >= midnight_after(qset):
@@ -1518,9 +1581,11 @@ while True:
                 CKPT["quota_set_at"] = now
                 CKPT["quota_resume_at"] = min(now + wait_s, midnight_after(now) + 600)
             CKPT["quota_probe_at"] = time.time() + QUOTA_PROBE_INTERVAL
+            LIMIT_IDLE = False  # the app may be playing again: pause it once
             log(f"daily limit sheet: {mm.group(1).strip() if mm else '?'} "
-                f"({wait_s}s); resuming playback, farming resumes after")
-            n = node_bounds(xml, r'text="Resume Episode \d+"')
+                f"({wait_s}s); {'resuming playback' if play else 'waiting'}, "
+                "farming resumes after")
+            n = play and node_bounds(xml, r'text="Resume Episode \d+"')
             if n:
                 tap(*n)
                 time.sleep(8)
