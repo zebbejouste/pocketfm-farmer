@@ -163,6 +163,17 @@ def ep_label(season, episode):
     return f"S{season} E{episode}" if season else f"E{episode}"
 
 
+def wall_label(d):
+    """The last unlocked episode in checkpoint `d`, or "?". The unlock sheet
+    names it after every ad round, but only by its running number ("E678").
+    In a series with seasons that number is newer than the season and episode,
+    which come from PocketFM's list and lag behind."""
+    s, e, total = (d.get(k) for k in ("wall_season", "wall_ep", "wall_total"))
+    if total and (s or e is None):
+        return ep_label(0, total)
+    return "?" if s is None or e is None else ep_label(s, e)
+
+
 def edge_episode(info):
     """(season, episode) from an edge-scan entry, or None. Titles without a
     season prefix use the running number the app displays (season 0)."""
@@ -252,7 +263,7 @@ def switch_progress(old, new, wall=None):
     if not new or old == new:
         return {}
     state = os.path.join(DATA_DIR, "state.json")
-    keep = ("wall_season", "wall_ep", "chains", "unlocked_at")
+    keep = ("wall_season", "wall_ep", "wall_total", "chains", "unlocked_at")
 
     def read(path):
         try:

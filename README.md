@@ -150,7 +150,7 @@ The top of the window shows what's going on:
 | **FARMING** | Looking for offers or watching ads. |
 | **WAITING** | No ads right now. At the daily limit it waits for the reset, shortly after midnight, and checks every 15 minutes in case ads come back sooner. When ads just won't load, it tries again within 45 minutes. |
 | **PLAYING** | The same, but playing your series meanwhile, because [Keep playing](#keep-playing) is on. It can also read **PLAYING (keeper)**. |
-| **wall** | The last episode you've unlocked. |
+| **wall** | The last episode you've unlocked. It updates after every round of ads. In a series with seasons it then shows PocketFM's own number, such as **E678**, which counts through all seasons. |
 | **chains** | How many unlock offers it has started. |
 
 While farming, the top can show what the farmer is doing after **FARMING ·**, such as **FARMING · WAITING**.

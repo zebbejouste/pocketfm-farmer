@@ -479,7 +479,9 @@ class App:
                 (self.var_wall, "last unlocked episode",
                  "The last episode you have unlocked. Episodes after it are "
                  "still locked, and the button for watching ads is right "
-                 "below it. '?' means the farmer has not found it yet."),
+                 "below it. '?' means the farmer has not found it yet. After "
+                 "an unlock it shows PocketFM's own number, such as E678, "
+                 "which counts through all seasons."),
                 (self.var_chains, "ad rounds started",
                  "How many rounds of ads the farmer has started for this "
                  "series. PocketFM asks for several ads in a row (12, for "
@@ -754,10 +756,7 @@ class App:
         try:
             with open(STATE_PATH, encoding="utf-8") as f:
                 d = json.load(f)
-            ws, we = d.get("wall_season"), d.get("wall_ep")
-            self.var_wall.set("wall: %s" % (
-                config.ep_label(ws, we) if ws is not None and we is not None
-                else "?"))
+            self.var_wall.set("wall: " + config.wall_label(d))
             self.var_chains.set("chains: %s" % d.get("chains", 0))
             at = time.localtime(d.get("unlocked_at") or 0)
             if d.get("unlocked_at"):
@@ -1485,7 +1484,8 @@ class App:
         self.q.put(("series_saved", old != show_hash))
         self._event("series saved: %r (show %s)" % (title, show_hash))
         if wall:
-            self._event("wall (last unlocked): " + config.ep_label(*wall))
+            self._event("wall (last unlocked): " + (
+                config.wall_label(back) if back else config.ep_label(*wall)))
         elif rooted:
             self._event("wall: not in the phone's saved lists yet — the "
                         "farmer finds it on screen during the first unlock "

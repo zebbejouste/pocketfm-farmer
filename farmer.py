@@ -256,7 +256,8 @@ def _save_series(cfg, serial, show_hash, title):
     say()
     say(f"series saved: {title!r}  (show {show_hash})")
     if wall:
-        say(f"wall (last unlocked): {config.ep_label(*wall)}")
+        say("wall (last unlocked): " + (
+            config.wall_label(back) if back else config.ep_label(*wall)))
     elif rooted:
         say("wall: not in the phone's saved lists yet — the farmer finds it "
             "on screen during the first unlock (or open the series' episode "

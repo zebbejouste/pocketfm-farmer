@@ -392,6 +392,9 @@ CKPT_DEFAULT = {
     # season-lock text and learns the wall from the UI on the first CTA.
     "wall_season": SER["wall"][0] if SER["wall"] else None,
     "wall_ep": SER["wall"][1] if SER["wall"] else None,
+    # The same episode as the unlock sheet counts it, straight through all
+    # seasons. Only shown: finding the ad button needs the season above.
+    "wall_total": None,
     "quota_hits": 0,    # "Unable to Load Video" sheets since an ad last played
     "quota_resume_at": 0,  # epoch: when the daily ad limit resets (0 = farming allowed)
     "quota_set_at": 0,     # when the limit sheet was last parsed (gate lapses at the next midnight)
@@ -557,7 +560,7 @@ def track_progress(xml):
     hi = config.ep_label(*highest) if highest else "?"
     line = (f"{time.strftime('%m-%d %H:%M')} playing=[{playing}] "
             f"highest_ep_visible=[{hi}] chains={CKPT['chains']} "
-            f"wall={wall_label()}")
+            f"wall={config.wall_label(CKPT)}")
     with open(PLOG, "a", encoding="utf-8") as fh:
         fh.write(line + "\n")
     log("progress: " + line.split(" ", 1)[1])
@@ -596,6 +599,8 @@ def refresh_edge():
     gated = data.get("first_gated") or {}
     old = (CKPT.get("wall_season"), CKPT.get("wall_ep"))
     s, e = config.edge_episode(serv) or (None, None)
+    if CKPT.get("wall_total") and (serv.get("natural") or 0) > CKPT["wall_total"]:
+        CKPT["wall_total"] = serv["natural"]  # e.g. unlocked on another phone
     # The wall (last unlocked episode) only moves forward. The app's cached
     # episode-list API lags behind live unlocks, so a stale scan must never
     # drag the wall backward — that once sent the watcher hunting in the
@@ -848,6 +853,7 @@ def highest_ep(xml):
     return max(((s, e) for s, e, _ in parse_eps(xml)), default=None)
 
 def wall_label():
+    """The place the farmer goes by (the window shows config.wall_label)."""
     s, e = CKPT.get("wall_season"), CKPT.get("wall_ep")
     return "?" if s is None or e is None else config.ep_label(s, e)
 
@@ -899,15 +905,19 @@ def learn_wall_episode(xml, cta_node):
 
 def learn_wall_from_sheet(xml):
     """The reward sheet names what was just unlocked ("Episode 199 Unlocked",
-    "Episodes 199–201 Unlocked"), in the running numbers of app versions
-    without seasons. Season-numbered walls come from the list instead."""
-    m = re.search(r'text="Episodes? (?:\d+\D{1,3})?(\d+) Unlocked"', xml)
-    if not m or CKPT.get("wall_season"):
+    "Episodes 199–201 Unlocked"), always in running numbers. In a series with
+    seasons they can't be turned into a season and episode (that needs the
+    length of every season), so there they are kept beside the wall."""
+    m = re.search(r'text="Episodes? (?:[\d,]+\D{1,3})?(\d[\d,]*) Unlocked"', xml)
+    if not m:
         return
     global LAST_UNLOCK_TAP
-    ep = int(m.group(1))
-    if ep > (CKPT.get("wall_ep") or 0):
-        CKPT["wall_season"], CKPT["wall_ep"] = 0, ep
+    ep = int(m.group(1).replace(",", ""))
+    seasons = bool(CKPT.get("wall_season"))
+    if ep > (CKPT.get("wall_total" if seasons else "wall_ep") or 0):
+        CKPT["wall_total"] = ep
+        if not seasons:
+            CKPT["wall_season"], CKPT["wall_ep"] = 0, ep
         CKPT["unlocked_at"] = time.time()
         LAST_UNLOCK_TAP = 0.0  # that offer is done; the next needs no cooldown
         log(f"unlocked up to {config.ep_label(0, ep)}")

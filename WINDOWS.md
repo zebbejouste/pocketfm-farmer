@@ -103,8 +103,9 @@ unlock** at the top of the window to see what it means.
   ads come back (it checks every 15 minutes). The top bar then shows
   **WAITING**. Nothing for you to do. To unlock the free chapters meanwhile,
   tick **Keep playing** (below); the top bar then shows **PLAYING**.
-- The top bar shows the state, the wall (last unlocked episode), and the
-  chain count. The **Activity** box shows what's happening.
+- The top bar shows the state, the wall (last unlocked episode, such as
+  **E678**, counted through all seasons), and the chain count. The
+  **Activity** box shows what's happening.
 - **To stop:** press **■ Stop**, or close the window. While farming, closing
   asks first whether to stop the farmer.
 
