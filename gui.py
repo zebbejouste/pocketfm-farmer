@@ -979,13 +979,12 @@ class App:
         win.geometry("660x660")
         win.minsize(560, 480)
         win.protocol("WM_DELETE_WINDOW", self._close_guide)
-        ttk.Label(win, text=GUIDE_INTRO, wraplength=620).pack(
-            anchor="w", padx=12, pady=(10, 4))
+        self._guide_label(win, text=GUIDE_INTRO).pack(
+            fill="x", padx=12, pady=(10, 4))
         self.var_guide = tk.StringVar(value="Looking for the phone ...")
-        self.lb_guide = ttk.Label(win, textvariable=self.var_guide,
-                                  font=ui_font(10, "bold"),
-                                  wraplength=620)
-        self.lb_guide.pack(anchor="w", padx=12, pady=(2, 6))
+        self.lb_guide = self._guide_label(win, textvariable=self.var_guide,
+                                          font=ui_font(10, "bold"))
+        self.lb_guide.pack(fill="x", padx=12, pady=(2, 6))
 
         # first, so that it stays in view when the pages need more room
         ttk.Button(win, text="Close", command=self._close_guide).pack(
@@ -1006,16 +1005,19 @@ class App:
         self._poll_guide()
 
     def _fit_guide(self, *_):
-        """Make the window tall enough for its page. Text is larger on some
+        """Make the window large enough for its page. Text is larger on some
         computers, such as Macs."""
         def fit():
             win = self.guide
             if not win:
                 return
             win.update_idletasks()
-            need = min(win.winfo_reqheight(), win.winfo_screenheight() - 100)
-            if need > win.winfo_height():
-                win.geometry("%dx%d" % (win.winfo_width(), need))
+            now = win.winfo_width(), win.winfo_height()
+            new = (max(now[0], win.winfo_reqwidth()),
+                   max(now[1], min(win.winfo_reqheight(),
+                                   win.winfo_screenheight() - 100)))
+            if new != now:
+                win.geometry("%dx%d" % new)
         # the texts find their own height first
         self.root.after(80, fit)
         self.root.after(400, fit)
@@ -1025,10 +1027,17 @@ class App:
         if win:
             win.destroy()
 
+    def _guide_label(self, parent, **options):
+        """A label whose lines are as wide as the window has room for."""
+        label = ttk.Label(parent, wraplength=500, **options)
+        label.bind("<Configure>", lambda e: label.configure(
+            wraplength=max(e.width - 4, 200)))
+        return label
+
     def _guide_text(self, parent, text):
         """Read-only text, as tall as it needs to be. "# " lines are bold."""
         box = tk.Text(parent, wrap="word", relief="flat", padx=10, pady=4,
-                      font="TkDefaultFont", spacing3=2, height=1,
+                      font="TkDefaultFont", spacing3=2, height=1, width=40,
                       background="#fafafa", foreground="#000")
         box.tag_configure("head", font=ui_font(10, "bold"),
                           spacing1=4)
@@ -1041,7 +1050,7 @@ class App:
         line_height = tkfont.nametofont("TkDefaultFont").metrics("linespace")
 
         def fit(_event=None):
-            tall = box.count("1.0", "end", "ypixels")
+            tall = box.count("1.0", "end", "update", "ypixels")
             tall = tall[0] if isinstance(tall, tuple) else tall
             lines = -(-(tall or 1) // line_height)  # rounded up
             box.configure(height=min(max(lines, 1), 40))
@@ -1049,8 +1058,8 @@ class App:
         return box
 
     def _build_guide_wifi(self, page):
-        ttk.Label(page, text=GUIDE_WIFI_INTRO, wraplength=600).pack(
-            anchor="w", padx=10, pady=(8, 2))
+        self._guide_label(page, text=GUIDE_WIFI_INTRO).pack(
+            fill="x", padx=10, pady=(8, 2))
         self.var_wifi_way = tk.StringVar(value="cable")
         for value, text in (
                 ("cable", "With a cable, once (easiest)"),
@@ -1066,9 +1075,9 @@ class App:
         way = self.wifi_ways["cable"]
         self._guide_text(way, GUIDE_WIFI_CABLE_1).pack(fill="x")
         self.var_wifi_usb = tk.StringVar(value="")
-        self.lb_wifi_usb = ttk.Label(way, textvariable=self.var_wifi_usb,
-                                     wraplength=600)
-        self.lb_wifi_usb.pack(anchor="w", padx=10, pady=(0, 4))
+        self.lb_wifi_usb = self._guide_label(way,
+                                             textvariable=self.var_wifi_usb)
+        self.lb_wifi_usb.pack(fill="x", padx=10, pady=(0, 4))
         self._guide_text(way, GUIDE_WIFI_CABLE_2).pack(fill="x")
         self.bt_wifi_switch = ttk.Button(
             way, text="Switch the plugged-in phone to Wi-Fi",
@@ -1099,11 +1108,12 @@ class App:
         self._guide_text(way, GUIDE_WIFI_PAIR_NEXT).pack(fill="x")
 
         self.var_guide_note = tk.StringVar(value="")
-        ttk.Label(page, textvariable=self.var_guide_note, wraplength=600,
-                  font=ui_font(9, "bold")).pack(anchor="w", padx=10,
-                                                          pady=(6, 0))
-        ttk.Label(page, text=GUIDE_WIFI_NOTE, wraplength=600,
-                  foreground="#666").pack(anchor="w", padx=10, pady=(4, 6))
+        self._guide_label(page, textvariable=self.var_guide_note,
+                          font=ui_font(9, "bold")).pack(fill="x", padx=10,
+                                                        pady=(6, 0))
+        self._guide_label(page, text=GUIDE_WIFI_NOTE,
+                          foreground="#666").pack(fill="x", padx=10,
+                                                  pady=(4, 6))
         self._show_wifi_way()
 
     def _show_wifi_way(self):
