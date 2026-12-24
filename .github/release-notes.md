@@ -1,4 +1,10 @@
-**What's new in 1.8**
+**What's new in 1.9**
+
+- **Wi-Fi setup you can follow:** step 1 now has a **Set up USB cable ...** and a **Set up Wi-Fi ...** button. Each one shows the steps for that way, one after the other. The old Wi-Fi address box, which only worked once the phone was set up, is gone.
+- **Connect remembers your Wi-Fi phone:** after restarting the computer, just press **Connect**. If the phone was restarted, it tells you to set up Wi-Fi again.
+- **Not yet tried with a real phone:** the new Wi-Fi steps. If something doesn't match your phone, please report it. The USB cable works as before.
+
+**What was new in 1.8**
 
 - **See how many episodes you've unlocked.** The top of the window now shows **unlocked**: the number of episodes of this series unlocked while farming. It goes up after each round of ads, and every series has its own count. It starts counting with this version.
 - **Your series keeps playing while the farmer checks for ads.** At the daily ad limit it checks every 15 minutes whether ads are back, and with **Keep playing** on, that paused your series for up to 4 minutes each time. Now it looks while your series plays, and pauses it only when there is an ad to watch.
