@@ -57,12 +57,23 @@ needs to be installed on the computer.
    It should save the device and say "PocketFM: installed".
    - Phone not appearing? Press **Refresh**, re-check the cable, and make
      sure you tapped **Allow** on the phone.
-   - Prefer no cable? Press **How to connect ...** and open the **Wi-Fi**
-     tab. It walks you through it and has the buttons you need. USB is
-     simpler and works the same.
 
-**How to connect ...** explains every step in the program itself, shows
+**Set up USB cable ...** shows these steps in the program itself, tells you
 whether the computer sees the phone, and has a **Not working?** page.
+
+### Without a cable (Wi-Fi)
+
+USB is simpler and works the same. For Wi-Fi, the phone has to be set up
+first. Put the phone and the computer on the same Wi-Fi, press **Set up
+Wi-Fi ...** and pick one of the two ways:
+
+- **With a cable, once (easiest):** plug the phone in, press **Switch the
+  plugged-in phone to Wi-Fi**, and unplug the cable when it says **Done**.
+- **Without a cable (Android 11 or newer):** turn on **Wireless debugging** on
+  the phone, pair it with the code it shows, then connect.
+
+The program remembers the phone. If you restart the computer, just press
+**Connect**. If you restart the phone, set up Wi-Fi again.
 
 ## Step 4 — Choose the series to farm
 

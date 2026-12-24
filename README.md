@@ -253,7 +253,7 @@ Start with **Check health** on Windows, or `python3 farmer.py doctor`. It checks
 | Problem | Try this |
 |---|---|
 | The phone isn't found | Tap **Allow** on the phone, try another cable or USB port, then press **Refresh**. |
-| Wi-Fi won't connect | Windows: press **How to connect ...** and open the **Wi-Fi** tab. Linux and Mac: connect by USB once and run `adb tcpip 5555`, or on Android 11 and newer turn on **Wireless debugging** and pair with `adb pair`. |
+| Wi-Fi won't connect | Press **Set up Wi-Fi ...** in step 1 and follow the steps. It has to be done again after the phone restarts. Without the window: connect by USB once and run `adb tcpip 5555`, or on Android 11 and newer turn on **Wireless debugging** and pair with `adb pair`. Then run `python3 farmer.py connect <phone-ip>:<port>`. |
 | **Read phone list** doesn't work | It needs a rooted phone with **Use root** on. Paste the series' link instead. |
 | Nothing happens after Start | Wake and unlock the phone, then press **Connect** again. |
 | It scrolls for a long time looking for the banner | Stop, scroll to the blue banner in the PocketFM app yourself, then start again. See [Start faster](#start-faster). |

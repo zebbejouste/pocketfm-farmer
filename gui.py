@@ -322,31 +322,50 @@ the main window, under 1 · Phone. That saves the phone.
 Leave the cable in while farming. It also keeps the phone charged.
 """
 
-GUIDE_WIFI_CABLE = """\
-There are two ways. Pick one; you don't need both.
+GUIDE_WIFI_INTRO = (
+    "Wi-Fi has to be set up on the phone first. Put the phone and the "
+    "computer on the same Wi-Fi, then choose how:")
 
-# Way 1: with the cable, once (easiest)
-1. Connect the phone by USB first (see the USB cable tab).
-2. Put the phone and the computer on the same Wi-Fi.
-3. Press the button below. If the phone asks, tap Allow.
-4. When it says it is connected, unplug the cable.
-Next time: nothing to do, until the phone restarts. Then do this again.
+GUIDE_WIFI_CABLE_1 = """\
+# 1. Plug the phone in with a cable, just this once
+Never connected it before? Do steps 1 to 3 of the USB cable tab first.
 """
 
-GUIDE_WIFI_PAIR = """\
-# Way 2: without a cable (Android 11 or newer)
-1. On the phone, open Settings → Developer options → Wireless debugging. \
-Turn it on, then tap its name to open it.
-2. First time only: tap "Pair device with pairing code". Leave that box \
-open, type the address and code it shows here, and press Pair.
+GUIDE_WIFI_CABLE_2 = """\
+# 2. Switch it to Wi-Fi
+Press the button. If the phone asks, tap Allow.
 """
 
-GUIDE_WIFI_CONNECT = """\
-3. Close that box. The Wireless debugging screen itself shows an \
-"IP address & Port", with a different number after the colon than in step 2. \
-Type that one here and press Connect.
-Next time: skip step 2. Do step 3 again if the number has changed, such as \
-after the phone restarts.
+GUIDE_WIFI_CABLE_3 = """\
+# 3. Unplug the cable
+Wait until it says Done below.
+
+After the phone restarts, do these steps again.
+"""
+
+GUIDE_WIFI_PAIR_1 = """\
+# 1. Turn on Wireless debugging on the phone
+Open Settings → Developer options → Wireless debugging. Turn it on, then \
+tap its name to open it. No Developer options yet? The USB cable tab shows \
+how to get them.
+"""
+
+GUIDE_WIFI_PAIR_2 = """\
+# 2. Pair, the first time only
+On the phone, tap "Pair device with pairing code". Leave that box open, type \
+the address and code it shows here, and press Pair.
+"""
+
+GUIDE_WIFI_PAIR_3 = """\
+# 3. Connect
+Close that box. The Wireless debugging screen shows its own "IP address & \
+Port". The number after the colon is not the one from step 2. Type it here \
+and press Connect.
+"""
+
+GUIDE_WIFI_PAIR_NEXT = """\
+After the phone restarts, that number changes. Turn Wireless debugging on \
+again and repeat step 3.
 """
 
 GUIDE_WIFI_NOTE = (
@@ -378,6 +397,11 @@ Turn off USB debugging and Wireless debugging in Developer options.
 """
 
 ADDRESS_RE = r"[^:\s]+:\d+"
+
+
+def is_wifi(serial):
+    """Whether adb reaches this phone over Wi-Fi rather than by cable."""
+    return ":" in serial or "._adb" in serial
 
 
 def phone_wifi_ip(serial):
@@ -516,16 +540,20 @@ class App:
                    command=self._btn_refresh_devices).pack(side="left", padx=2)
         ttk.Button(row, text="Connect",
                    command=self._btn_connect).pack(side="left", padx=6)
-        ttk.Button(row, text="How to connect ...",
-                   command=self._btn_guide).pack(side="left", padx=2)
         row2 = ttk.Frame(f_phone)
         row2.pack(fill="x", padx=6, pady=(0, 6))
-        ttk.Label(row2, text="Wi-Fi adb:").pack(side="left")
-        self.wifi_entry = ttk.Entry(row2, width=22)
-        self.wifi_entry.pack(side="left", padx=6)
-        self.wifi_entry.insert(0, "192.168.1.50:5555")
-        ttk.Button(row2, text="Connect Wi-Fi",
-                   command=self._btn_connect_wifi).pack(side="left", padx=2)
+        b = ttk.Button(row2, text="Set up USB cable ...",
+                       command=lambda: self._btn_guide(0))
+        b.pack(side="left")
+        Tooltip(b, "Shows every step for connecting the phone by cable. "
+                "This is the easiest way.")
+        b = ttk.Button(row2, text="Set up Wi-Fi ...",
+                       command=lambda: self._btn_guide(1))
+        b.pack(side="left", padx=6)
+        Tooltip(b, "Walks you through connecting without a cable. The phone "
+                "has to be set up for it first, which takes a few steps.")
+        self.var_wifi = tk.StringVar(value="")
+        ttk.Label(row2, textvariable=self.var_wifi).pack(side="left", padx=2)
 
         # 2 — series
         f_series = ttk.LabelFrame(self.root, text="2 · Series to farm")
@@ -656,9 +684,7 @@ class App:
     def _load_config_into_ui(self):
         cfg = config.load()
         d = config.device(cfg)
-        if d["wifi"]:
-            self.wifi_entry.delete(0, "end")
-            self.wifi_entry.insert(0, d["wifi"])
+        self._show_wifi_hint(d["wifi"])
         self.var_u2.set(config.option(cfg, "uiautomator2"))
         self.var_root.set(config.option(cfg, "root"))
         self.var_keep.set(config.option(cfg, "keep_playing"))
@@ -669,6 +695,11 @@ class App:
         serial = config.pick_serial(cfg)
         if serial:
             self.var_phone.set("phone: " + serial)
+
+    def _show_wifi_hint(self, saved):
+        self.var_wifi.set(
+            "Saved Wi-Fi phone: %s. Press Connect to use it again." % saved
+            if saved else "First time? Pick one and follow the steps.")
 
     # ---- queue plumbing (thread -> Tk main thread)
 
@@ -694,12 +725,14 @@ class App:
                     self._check_u2()
                 elif kind == "guide_devices":
                     self._show_guide_status(rest[0])
-                elif kind == "wifi_ready":
-                    self.wifi_entry.delete(0, "end")
-                    self.wifi_entry.insert(0, rest[0])
-                    self.q.put(("guide_note", "Wi-Fi: connected and saved, "
-                                + rest[0] + ". You can unplug the cable."))
-                    self._refresh_after_wifi(rest[0])
+                elif kind == "phone_saved":
+                    self.var_phone.set("phone: " + rest[0])
+                    self._show_wifi_hint(
+                        config.device(config.load())["wifi"])
+                elif kind == "paired":
+                    # the same phone, so only the number is still missing
+                    if self.guide and not self.guide_wifi.get().strip():
+                        self.guide_wifi.insert(0, rest[0] + ":")
                 elif kind == "guide_note":
                     self._log(rest[0])
                     if self.guide:
@@ -836,8 +869,10 @@ class App:
         else:
             self.dev_cb.set("")
             self.q.put(("log",
-                        "no adb devices visible — plug the phone in, accept "
-                        "the USB debugging prompt, then Refresh"))
+                        "no phone connected — press 'Set up USB cable ...' or "
+                        "'Set up Wi-Fi ...' in step 1"
+                        + (", or Connect for the saved Wi-Fi phone"
+                           if config.device(config.load())["wifi"] else "")))
 
     def _selected_device(self):
         val = self.dev_cb.get()
@@ -848,15 +883,17 @@ class App:
 
     def _connect_flow(self):
         devs = config.adb_devices()
+        usable = [s for s, st in devs.items() if st == "device"]
+        wifi = config.device(config.load())["wifi"]
+        if not usable and wifi:
+            self._reconnect_flow(wifi, wifi in devs)
+            return
         if not devs:
             self.q.put(("warn", "No phone visible",
-                        "No adb devices found.\n\n"
-                        "· Plug the phone in with a data USB cable\n"
-                        "· Enable Developer options → USB debugging\n"
-                        "· Accept the 'Allow USB debugging?' prompt on the "
-                        "phone\n\nPress 'How to connect ...' for every step."))
+                        "The computer doesn't see a phone.\n\n"
+                        "Press 'Set up USB cable ...' or 'Set up Wi-Fi ...' "
+                        "in step 1. Each one shows every step."))
             return
-        usable = [s for s, st in devs.items() if st == "device"]
         sel = self._selected_device()
         serial = sel if sel in usable else (usable[0] if usable else None)
         if not serial:
@@ -866,10 +903,19 @@ class App:
                         "\n\nAccept the 'Allow USB debugging?' prompt on "
                         "the phone, then Refresh."))
             return
+        self._save_phone(serial)
+
+    def _save_phone(self, serial):
+        """Make this the phone to farm with, by cable or by Wi-Fi."""
         cfg = config.load()
-        cfg["device"]["serial"] = serial
+        if re.fullmatch(ADDRESS_RE, serial):
+            # saved as Wi-Fi, so the farmer reconnects it when it drops
+            cfg["device"].update(wifi=serial, serial="", auto=False)
+        else:
+            cfg["device"]["serial"] = serial
         config.save(cfg)
         self._log("device saved: " + serial)
+        self.q.put(("phone_saved", serial))
         if pocketfm_installed(serial):
             self._log("PocketFM: installed")
         else:
@@ -880,57 +926,57 @@ class App:
         device_tuning(serial)
         self._log("screen kept awake while charging; sleep timeout raised "
                   "(best effort)")
-        self.var_phone.set("phone: " + serial)
-        self.q.put(("devices", devs))
+        self._refresh_devices()
 
-    def _btn_connect_wifi(self):
-        self._thread(self._wifi_flow)
-
-    def _wifi_flow(self):
-        target = self.wifi_entry.get().strip()
-        if not re.fullmatch(ADDRESS_RE, target):
-            self.q.put(("err", "Bad address",
-                        "Enter the phone's Wi-Fi adb address as ip:port, "
-                        "e.g. 192.168.1.50:5555"))
-            return
+    def _wifi_connect(self, target):
+        """"ok", "allow" (the phone is asking) or "failed"."""
         self._log("adb connect %s ..." % target)
         try:
             r = _adb(None, "connect", target, timeout=20)
+            out = ((r.stdout or "") + (r.stderr or "")).strip()
         except (OSError, subprocess.SubprocessError):
-            r = None
-        out = ((r.stdout or "") + (r.stderr or "")).strip() if r else ""
+            out = ""
         self._log(out or "connect failed")
-        if r and ("connected" in out.lower()):
-            cfg = config.load()
-            cfg["device"]["wifi"] = target
-            cfg["device"]["serial"] = ""
-            cfg["device"]["auto"] = False
-            config.save(cfg)
-            self.q.put(("guide_note", "Wi-Fi: connected and saved, " + target))
-            self.var_phone.set("phone: " + target)
-            device_tuning(target)
-            self.q.put(("devices", config.adb_devices()))
-        elif "authenticat" in out.lower() or "unauthorized" in out.lower():
-            self.q.put(("guide_note", "Wi-Fi: tap Allow on the phone, then "
-                        "connect again"))
+        if "connected to" in out.lower():
+            return "ok"
+        if "authenticat" in out.lower() or "unauthorized" in out.lower():
+            return "allow"
+        return "failed"
+
+    def _reconnect_flow(self, target, listed):
+        """The saved Wi-Fi phone, after it or this computer was restarted."""
+        if listed:  # but offline or unauthorized: start over
+            try:
+                _adb(None, "disconnect", target, timeout=10)
+            except (OSError, subprocess.SubprocessError):
+                pass
+        result = self._wifi_connect(target)
+        if result == "ok":
+            self._save_phone(target)
+        elif result == "allow":
+            self.q.put(("warn", "Tap Allow on the phone",
+                        "The phone is asking whether this computer may "
+                        "connect. Tap Allow, then press Connect again."))
         else:
-            self.q.put(("warn", "Wi-Fi connect failed",
-                        "Could not connect over Wi-Fi.\n\n"
-                        "· Are the phone and the computer on the same Wi-Fi?\n"
-                        "· Wi-Fi has to be set up on the phone first: press "
-                        "'How to connect ...' and open the Wi-Fi tab\n"
-                        "· Or just use USB — it works the same"))
+            self.q.put(("warn", "Wi-Fi phone not found",
+                        "The saved Wi-Fi phone (%s) doesn't answer.\n\n"
+                        "· Did the phone restart? Then Wi-Fi has to be set "
+                        "up again: press 'Set up Wi-Fi ...'\n"
+                        "· Are the phone and the computer on the same "
+                        "Wi-Fi?\n"
+                        "· Or plug it in by USB and press Connect" % target))
 
     # ---- how to connect
 
-    def _btn_guide(self):
+    def _btn_guide(self, page=0):
         if self.guide:
+            self.guide_tabs.select(page)
             self.guide.lift()
             self.guide.focus_set()
             return
         self.guide = win = tk.Toplevel(self.root)
         win.title("How to connect the phone")
-        win.geometry("660x640")
+        win.geometry("660x660")
         win.minsize(560, 480)
         win.protocol("WM_DELETE_WINDOW", self._close_guide)
         ttk.Label(win, text=GUIDE_INTRO, wraplength=620).pack(
@@ -941,16 +987,17 @@ class App:
                                   wraplength=620)
         self.lb_guide.pack(anchor="w", padx=12, pady=(2, 6))
 
-        tabs = ttk.Notebook(win)
+        self.guide_tabs = tabs = ttk.Notebook(win)
         tabs.pack(fill="both", expand=True, padx=10)
         for name, text in (("USB cable (easiest)", GUIDE_USB),
                            ("Wi-Fi", None), ("Not working?", GUIDE_HELP)):
-            page = ttk.Frame(tabs)
-            tabs.add(page, text=name)
+            tab = ttk.Frame(tabs)
+            tabs.add(tab, text=name)
             if text:
-                self._guide_text(page, text).pack(fill="both", expand=True)
+                self._guide_text(tab, text).pack(fill="both", expand=True)
             else:
-                self._build_guide_wifi(page)
+                self._build_guide_wifi(tab)
+        tabs.select(page)
         ttk.Button(win, text="Close", command=self._close_guide).pack(
             side="right", padx=10, pady=8)
         self._poll_guide()
@@ -981,12 +1028,37 @@ class App:
         return box
 
     def _build_guide_wifi(self, page):
-        self._guide_text(page, GUIDE_WIFI_CABLE).pack(fill="x")
-        ttk.Button(page, text="Switch the plugged-in phone to Wi-Fi",
-                   command=self._btn_wifi_setup).pack(anchor="w", padx=10,
-                                                      pady=(0, 6))
-        self._guide_text(page, GUIDE_WIFI_PAIR).pack(fill="x")
-        row = ttk.Frame(page)
+        ttk.Label(page, text=GUIDE_WIFI_INTRO, wraplength=600).pack(
+            anchor="w", padx=10, pady=(8, 2))
+        self.var_wifi_way = tk.StringVar(value="cable")
+        for value, text in (
+                ("cable", "With a cable, once (easiest)"),
+                ("pair", "Without a cable (Android 11 or newer)")):
+            ttk.Radiobutton(page, text=text, value=value,
+                            variable=self.var_wifi_way,
+                            command=self._show_wifi_way).pack(anchor="w",
+                                                              padx=18)
+        box = ttk.Frame(page)
+        box.pack(fill="x", pady=(6, 0))
+        self.wifi_ways = {"cable": ttk.Frame(box), "pair": ttk.Frame(box)}
+
+        way = self.wifi_ways["cable"]
+        self._guide_text(way, GUIDE_WIFI_CABLE_1).pack(fill="x")
+        self.var_wifi_usb = tk.StringVar(value="")
+        self.lb_wifi_usb = ttk.Label(way, textvariable=self.var_wifi_usb,
+                                     wraplength=600)
+        self.lb_wifi_usb.pack(anchor="w", padx=10, pady=(0, 4))
+        self._guide_text(way, GUIDE_WIFI_CABLE_2).pack(fill="x")
+        self.bt_wifi_switch = ttk.Button(
+            way, text="Switch the plugged-in phone to Wi-Fi",
+            command=self._btn_wifi_setup, state="disabled")
+        self.bt_wifi_switch.pack(anchor="w", padx=10, pady=(0, 4))
+        self._guide_text(way, GUIDE_WIFI_CABLE_3).pack(fill="x")
+
+        way = self.wifi_ways["pair"]
+        self._guide_text(way, GUIDE_WIFI_PAIR_1).pack(fill="x")
+        self._guide_text(way, GUIDE_WIFI_PAIR_2).pack(fill="x")
+        row = ttk.Frame(way)
         row.pack(anchor="w", padx=10)
         ttk.Label(row, text="IP address & Port:").pack(side="left")
         self.pair_entry = ttk.Entry(row, width=22)
@@ -995,24 +1067,30 @@ class App:
         self.pair_code = ttk.Entry(row, width=8)
         self.pair_code.pack(side="left", padx=4)
         ttk.Button(row, text="Pair", command=self._btn_pair).pack(side="left")
-        self._guide_text(page, GUIDE_WIFI_CONNECT).pack(fill="x")
-        row = ttk.Frame(page)
+        self._guide_text(way, GUIDE_WIFI_PAIR_3).pack(fill="x")
+        row = ttk.Frame(way)
         row.pack(anchor="w", padx=10)
         ttk.Label(row, text="IP address & Port:").pack(side="left")
         self.guide_wifi = ttk.Entry(row, width=22)
         self.guide_wifi.pack(side="left", padx=4)
         ttk.Button(row, text="Connect",
                    command=self._btn_guide_wifi).pack(side="left")
+        self._guide_text(way, GUIDE_WIFI_PAIR_NEXT).pack(fill="x")
+
         self.var_guide_note = tk.StringVar(value="")
         ttk.Label(page, textvariable=self.var_guide_note, wraplength=600,
                   font=ui_font(9, "bold")).pack(anchor="w", padx=10,
                                                           pady=(6, 0))
         ttk.Label(page, text=GUIDE_WIFI_NOTE, wraplength=600,
                   foreground="#666").pack(anchor="w", padx=10, pady=(4, 6))
+        self._show_wifi_way()
 
-    def _refresh_after_wifi(self, target):
-        self.var_phone.set("phone: " + target)
-        self._thread(self._refresh_devices)
+    def _show_wifi_way(self):
+        """Only the steps of the chosen way."""
+        for way in self.wifi_ways.values():
+            way.pack_forget()
+        self.wifi_ways[self.var_wifi_way.get()].pack(fill="x")
+        self.var_guide_note.set("")
 
     def _poll_guide(self):
         if self.guide:
@@ -1025,7 +1103,9 @@ class App:
             return
         ready = [s for s, st in devs.items() if st == "device"]
         if ready:
-            text, color = "✔ Connected: " + ", ".join(ready), "#107c10"
+            text, color = "✔ Connected: " + ", ".join(
+                s + (" (Wi-Fi)" if is_wifi(s) else " (cable)")
+                for s in ready), "#107c10"
         elif "unauthorized" in devs.values():
             text = "Phone found. Now tap Allow on the phone."
             color = "#9a5b00"
@@ -1037,12 +1117,40 @@ class App:
             text, color = "The computer doesn't see a phone yet.", "#a4262c"
         self.var_guide.set(text)
         self.lb_guide.configure(foreground=color)
+        cable = {s: st for s, st in devs.items() if not is_wifi(s)}
+        plugged = "device" in cable.values()
+        self.var_wifi_usb.set(
+            "✔ Plugged in and allowed." if plugged else
+            "Plugged in. Now tap Allow on the phone."
+            if "unauthorized" in cable.values() else
+            "Waiting for the phone on the cable ...")
+        self.lb_wifi_usb.configure(
+            foreground="#107c10" if plugged else "#9a5b00")
+        self.bt_wifi_switch.configure(
+            state="normal" if plugged else "disabled")
 
     def _btn_guide_wifi(self):
-        self.wifi_entry.delete(0, "end")
-        self.wifi_entry.insert(0, self.guide_wifi.get().strip())
+        target = self.guide_wifi.get().strip()
+        if not re.fullmatch(ADDRESS_RE, target):
+            self.var_guide_note.set(
+                "Type the address with its number, such as "
+                "192.168.1.50:41999.")
+            return
         self.var_guide_note.set("Connecting ...")
-        self._btn_connect_wifi()
+        self._thread(lambda: self._guide_wifi_flow(target))
+
+    def _guide_wifi_flow(self, target):
+        result = self._wifi_connect(target)
+        if result == "ok":
+            self._save_phone(target)
+        self.q.put(("guide_note", {
+            "ok": "Done. Connected over Wi-Fi and saved: %s. You can close "
+                  "this window." % target,
+            "allow": "Tap Allow on the phone, then press Connect again.",
+            "failed": "Could not connect. Check the number after the colon: "
+                      "it is the one on the Wireless debugging screen, not "
+                      "the one from pairing. Paired this computer yet? "
+                      "Otherwise do step 2 first."}[result]))
 
     def _btn_pair(self):
         target = self.pair_entry.get().strip()
@@ -1063,12 +1171,13 @@ class App:
         except (OSError, subprocess.SubprocessError):
             out = ""
         if "successfully paired" in out.lower():
+            self.q.put(("paired", target.rsplit(":", 1)[0]))
             self.q.put(("guide_note", "Paired. Now do step 3."))
         elif "unknown command" in out.lower():
             self.q.put(("guide_note",
                         "The adb on this computer is too old for "
-                        "pairing. Connect once by USB and use "
-                        "the other Wi-Fi way instead."))
+                        "pairing. Choose 'With a cable, once' above "
+                        "instead."))
         else:
             self.q.put(("guide_note",
                         "Pairing did not work. Leave the box with the code "
@@ -1087,7 +1196,7 @@ class App:
         def note(text):
             self.q.put(("guide_note", text))
         usb = [s for s, st in config.adb_devices().items()
-               if st == "device" and ":" not in s and "._adb" not in s]
+               if st == "device" and not is_wifi(s)]
         if len(usb) != 1:
             note("Plug in one phone by USB first, and allow USB debugging."
                  if not usb else "Several phones are plugged in. Leave only "
@@ -1115,11 +1224,9 @@ class App:
                  "Could not reach the phone over Wi-Fi. Are both on the same "
                  "Wi-Fi? USB still works.")
             return
-        cfg = config.load()
-        cfg["device"].update(wifi=target, serial="", auto=False)
-        config.save(cfg)
-        device_tuning(target)
-        self.q.put(("wifi_ready", target))
+        self._save_phone(target)
+        note("Done. Connected over Wi-Fi and saved: %s. Unplug the cable; "
+             "you can close this window." % target)
 
     # ---- options panel
 
