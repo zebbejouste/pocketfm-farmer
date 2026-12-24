@@ -987,6 +987,9 @@ class App:
                                   wraplength=620)
         self.lb_guide.pack(anchor="w", padx=12, pady=(2, 6))
 
+        # first, so that it stays in view when the pages need more room
+        ttk.Button(win, text="Close", command=self._close_guide).pack(
+            side="bottom", anchor="e", padx=10, pady=8)
         self.guide_tabs = tabs = ttk.Notebook(win)
         tabs.pack(fill="both", expand=True, padx=10)
         for name, text in (("USB cable (easiest)", GUIDE_USB),
@@ -998,9 +1001,24 @@ class App:
             else:
                 self._build_guide_wifi(tab)
         tabs.select(page)
-        ttk.Button(win, text="Close", command=self._close_guide).pack(
-            side="right", padx=10, pady=8)
+        tabs.bind("<<NotebookTabChanged>>", self._fit_guide)
+        self.var_guide_note.trace_add("write", self._fit_guide)
         self._poll_guide()
+
+    def _fit_guide(self, *_):
+        """Make the window tall enough for its page. Text is larger on some
+        computers, such as Macs."""
+        def fit():
+            win = self.guide
+            if not win:
+                return
+            win.update_idletasks()
+            need = min(win.winfo_reqheight(), win.winfo_screenheight() - 100)
+            if need > win.winfo_height():
+                win.geometry("%dx%d" % (win.winfo_width(), need))
+        # the texts find their own height first
+        self.root.after(80, fit)
+        self.root.after(400, fit)
 
     def _close_guide(self):
         win, self.guide = self.guide, None
@@ -1018,12 +1036,15 @@ class App:
             head = line.startswith("# ")
             box.insert("end", (line[2:] if head else line) + "\n",
                        "head" if head else ())
+        box.delete("end-1c")  # no empty line below the text
         box.configure(state="disabled")
+        line_height = tkfont.nametofont("TkDefaultFont").metrics("linespace")
 
         def fit(_event=None):
-            lines = box.count("1.0", "end", "displaylines")
-            lines = lines[0] if isinstance(lines, tuple) else lines
-            box.configure(height=min(max(lines or 1, 1), 40))
+            tall = box.count("1.0", "end", "ypixels")
+            tall = tall[0] if isinstance(tall, tuple) else tall
+            lines = -(-(tall or 1) // line_height)  # rounded up
+            box.configure(height=min(max(lines, 1), 40))
         box.bind("<Configure>", fit, add="+")
         return box
 
@@ -1090,7 +1111,7 @@ class App:
         for way in self.wifi_ways.values():
             way.pack_forget()
         self.wifi_ways[self.var_wifi_way.get()].pack(fill="x")
-        self.var_guide_note.set("")
+        self.var_guide_note.set("")  # also makes room for these steps
 
     def _poll_guide(self):
         if self.guide:
