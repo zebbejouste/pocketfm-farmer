@@ -35,7 +35,7 @@ Plug in your phone, pick a series and press Start. The program taps through the 
 |---|---|
 | **Phone** | Android, with PocketFM installed and signed in. Root is **not** required. |
 | **Cable** | A USB cable that carries data. Some cheap cables only charge. Wi-Fi works too. |
-| **Computer** | Windows 10 or 11 (64-bit), Linux, or a Mac (tried on one so far). |
+| **Computer** | Windows 10 or 11 (64-bit), Linux, or a Mac. |
 
 The phone is busy while the program runs, so a spare phone is ideal.
 
@@ -80,7 +80,7 @@ If you've set up the background service below, stop it before you use the window
 
 ## Mac: get started
 
-You get the same window here too. It has only been tried on one Mac so far, so please report problems.
+You get the same window here too.
 
 1. **Download** the `.dmg` for your Mac from the [latest release](../../releases/latest): `arm64` for an Apple chip (M1 or newer), `x86_64` for Intel. The Apple menu → **About This Mac** tells you which one you have.
 2. Open it and drag the **PocketFM Farmer** folder onto **Applications**.
