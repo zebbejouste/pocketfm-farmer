@@ -45,7 +45,7 @@ You only do this once.
 
 1. Open **Settings → About phone** and tap **Build number** seven times. On Samsung phones it's under **About phone → Software information**.
 2. Go back, open **Developer options** (often under **System**) and turn on **USB debugging**.
-3. If your phone has a PIN or pattern, consider turning it off while farming. A locked screen stops the program.
+3. If your phone has a PIN or pattern, consider turning it off while farming. The program opens a lock screen without one by itself, but it can't enter your PIN.
 
 ## Windows: get started
 
@@ -254,6 +254,7 @@ Start with **Check health** on Windows, or `python3 farmer.py doctor`. It checks
 |---|---|
 | The phone isn't found | Tap **Allow** on the phone, try another cable or USB port, then press **Refresh**. |
 | **NO PHONE** at the top, or "PHONE DISCONNECTED" in the log | The phone went off or left the Wi-Fi, or the cable came out. Bring it back and leave the program open: it reconnects and goes on by itself. If you restarted a Wi-Fi phone, set up Wi-Fi again. |
+| **LOCKED** at the top, or "PHONE LOCKED" in the log | The phone wants its PIN, pattern or password. Unlock it, and farming goes on by itself. |
 | Wi-Fi won't connect | Press **Set up Wi-Fi ...** in step 1 and follow the steps. It has to be done again after the phone restarts. Without the window: connect by USB once and run `adb tcpip 5555`, or on Android 11 and newer turn on **Wireless debugging** and pair with `adb pair`. Then run `python3 farmer.py connect <phone-ip>:<port>`. |
 | **Read phone list** is greyed out | It needs a rooted phone with **Use root** ticked under **Options**. Paste the series' link instead. |
 | Nothing happens after Start | Wake and unlock the phone, then press **Connect** again. |

@@ -105,8 +105,9 @@ Then check with `adb version`.
    - Turn on **"USB debugging"**
 3. **Screen lock:** if your phone asks for a PIN, pattern, or password to wake
    up, it's best to remove it while farming
-   (Settings → Security / Lock screen → None). The farmer keeps the screen
-   awake, but a locked screen will pause it. You can add the lock back later.
+   (Settings → Security / Lock screen → None). The farmer opens a
+   lock screen without a PIN by itself, but with one, it pauses until you
+   unlock the phone. You can add the lock back later.
 
 ---
 

@@ -32,7 +32,8 @@ needs to be installed on the computer.
    - Turn on **USB debugging**
 3. **Screen lock:** if the phone needs a PIN/pattern to wake up, it's best
    to remove it while farming (Settings → Security → Screen lock → None).
-   The program keeps the screen awake, but a locked screen pauses farming.
+   The program opens a lock screen without a PIN by itself, but with one,
+   farming pauses until you unlock the phone.
    You can add the lock back later.
 
 ## Step 2 — Start the program
@@ -212,6 +213,8 @@ farmer finds your last unlocked episode on screen.
      went off or left the Wi-Fi, or the cable came out. Bring it back and
      leave the program open: it reconnects and goes on by itself. If you
      restarted a Wi-Fi phone, set up Wi-Fi again.
+   - **LOCKED at the top, "PHONE LOCKED" in the log** → the phone wants its
+     PIN, pattern or password. Unlock it, and farming goes on by itself.
    - **Read phone list is greyed out** → it only works on rooted phones, with
      **Use root** ticked under **Options**. Otherwise paste the series' link.
    - **Read phone list finds nothing** → open the series in the PocketFM app

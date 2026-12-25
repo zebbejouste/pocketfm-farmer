@@ -34,6 +34,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -198,6 +199,30 @@ def screen_size(sh):
             return 1080, 2340
         _SCREEN = tuple(map(int, dims[-1]))  # "Override size" comes last
     return _SCREEN
+
+
+def screen_locked(sh):
+    """Is the lock screen up? None when the phone doesn't say."""
+    said = re.findall(r"(?:mShowingLockscreen|isKeyguardShowing|"
+                      r"mKeyguardShowing)=(true|false)",
+                      sh("dumpsys", "window") or "")
+    return "true" in said if said else None
+
+
+def unlock(sh):
+    """Wake the phone and open its lock screen. False when it stays locked:
+    it wants a PIN, pattern or password."""
+    sh("input", "keyevent", "224")
+    time.sleep(1)
+    if screen_locked(sh) is False:
+        return True
+    for step in (("wm", "dismiss-keyguard"),
+                 ("input", "swipe", *scaled(sh, 540, 2000, 540, 600), "250")):
+        sh(*step)
+        time.sleep(2)
+        if screen_locked(sh) is False:
+            return True
+    return not screen_locked(sh)
 
 
 def scaled(sh, *xy):

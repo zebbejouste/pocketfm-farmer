@@ -100,7 +100,7 @@ STATUS_PATH = env("KEEPER_STATUS",
 
 ADBKB_IME = "com.android.adbkeyboard/.AdbIME"
 
-KEY_BACK, KEY_ENTER, KEY_WAKE = 4, 66, 224
+KEY_BACK, KEY_ENTER = 4, 66
 KEY_MOVE_END, KEY_DEL = 123, 67
 KEY_MEDIA_PLAY, KEY_MEDIA_PAUSE = 126, 127
 
@@ -351,16 +351,12 @@ class Phone:
 
     # actions
     def ensure_awake(self):
-        if self.awake():
+        if self.awake() and not config.screen_locked(self.adb.sh):
             return
-        log.info("screen off: waking")
-        self.adb.key(KEY_WAKE)
-        time.sleep(2)
-        win = self.window_dump()
-        if re.search(r"(mShowingLockscreen|isKeyguardShowing|mKeyguardShowing)=true", win):
-            self.adb.sh("input", "swipe",
-                        *config.scaled(self.adb.sh, 540, 2000, 540, 600), "250")
-            time.sleep(2)
+        log.info("screen off or locked: waking and unlocking")
+        if not config.unlock(self.adb.sh):
+            log.warning("the phone is locked and wants its PIN, pattern or "
+                        "password: unlock it to go on")
 
     def close_anr(self):
         log.warning("app-not-responding dialog: closing app")

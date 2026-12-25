@@ -502,7 +502,9 @@ class App:
                 "WAITING: no ads available right now; it starts again by "
                 "itself.\n"
                 "NO PHONE: the phone is disconnected. Farming goes on by "
-                "itself once it is back.")
+                "itself once it is back.\n"
+                "LOCKED: the phone wants its PIN, pattern or password. Unlock "
+                "it, and farming goes on.")
         for var, caption, about in (
                 (self.var_phone, "the phone in use",
                  "The phone the farmer controls, shown by its serial number "
@@ -820,7 +822,8 @@ class App:
                 today = at[:3] == time.localtime()[:3]
                 self.var_unlock.set("last unlock: " + time.strftime(
                     "%H:%M:%S" if today else "%b %d %H:%M", at))
-            inner = "NO PHONE" if d.get("phone_lost") else d.get("state")
+            inner = ("NO PHONE" if d.get("phone_lost") else
+                     "LOCKED" if d.get("phone_locked") else d.get("state"))
             cur = self.var_state.get()
             if inner and cur.startswith("FARMING"):
                 self.var_state.set("FARMING · " + inner)

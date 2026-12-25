@@ -503,10 +503,7 @@ def recover_to_app(awake=False):
     adb("shell", "am", "force-stop", "com.android.vending")  # kill CTA Play pages
     adb("shell", "am", "force-stop", "org.lineageos.jelly")  # kill ad CTA browser pages
     if not awake:
-        adb("shell", "input", "keyevent", "224")  # wake
-        time.sleep(2)
-        swipe(540, 2000, 540, 600, 250)  # past lock screen
-        time.sleep(2)
+        config.unlock(adb_sh)
     # Deep link straight to the series page; explicit component so the https
     # URL cannot open in a browser (no app-link verification on this build).
     adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW",
@@ -1483,6 +1480,27 @@ def wait_for_phone():
         set_state("NAVIGATING")
     return True
 
+def open_lock_screen():
+    """The lock screen hides the app and looks like another one. Open it, or
+    ask for that and wait. False if the phone isn't locked."""
+    if not config.screen_locked(adb_sh):
+        return False
+    if config.unlock(adb_sh):
+        log("phone was locked; opened its lock screen")
+        return True
+    said = 0
+    # Only shown, not kept, as in wait_for_phone
+    save_ckpt({**CKPT, "phone_locked": True})
+    while config.screen_locked(adb_sh):  # None: gone, the main loop sees to it
+        if time.time() - said >= 1800:
+            said = time.time()
+            log("PHONE LOCKED: it wants its PIN, pattern or password. Unlock "
+                "it, and farming goes on by itself")
+        time.sleep(10)
+    save_ckpt(CKPT)
+    log("phone is unlocked; farming goes on")
+    return True
+
 # ---------------------------------------------------------------- main loop
 
 log(f"=== watcher started (PocketFM Farmer {VERSION}) ===")
@@ -1546,6 +1564,8 @@ while True:
             time.sleep(5)
             continue
         if screen == "other_app":
+            if open_lock_screen():
+                continue
             log(f"other app on top (top={top}); recovering")
             # (Play Store panels open by themselves; they prove nothing.)
             if LAST_CLOSE[0] and time.time() - LAST_CLOSE[1] < 8 and \
