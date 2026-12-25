@@ -1,4 +1,9 @@
-**What's new in 1.10**
+**What's new in 1.11**
+
+- **It tells you when the phone is disconnected.** The top of the window shows **NO PHONE** and the log says what to check. Before, it only repeated "other app on top". Once the phone is back, farming goes on by itself, over Wi-Fi too. If you restarted a Wi-Fi phone, set up Wi-Fi again first.
+- **The bottom buttons stay in view on small screens.** The window no longer opens taller than the screen, and in a low window the activity log gets smaller instead of hiding **Check health**, **Open logs folder** and **Reset ...**.
+
+**What was new in 1.10**
 
 - **Read phone list shows that it needs root.** The button is greyed out until you tick **Use root** under **Options**, and a line below it says so. On a phone without root, paste the series' link instead.
 - **"Added before" is now called "Your series".** It's the same list of every series you've added.

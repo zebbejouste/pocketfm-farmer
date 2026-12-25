@@ -439,6 +439,7 @@ class App:
             for name in ("TkDefaultFont", "TkTextFont", "TkFixedFont"):
                 tkfont.nametofont(name).configure(size=9)  # as on Windows
         root.geometry("880x760")
+        self._min_height = 640
         root.minsize(720, 640)
 
         self.q = queue.Queue()
@@ -453,8 +454,14 @@ class App:
         self._build_ui()
         # Linux fonts can be wider and taller than those on Windows
         root.update_idletasks()
+        # Never taller than the screen (less its title bar and taskbar), nor
+        # so low that a few lines of the activity log don't fit
+        room = root.winfo_screenheight() - 90
+        self._min_height = min(room, max(
+            560, root.winfo_reqheight() - self.txt.winfo_reqheight() + 60))
+        root.minsize(720, self._min_height)
         root.geometry("%dx%d" % (max(880, root.winfo_reqwidth()),
-                                 max(760, root.winfo_reqheight())))
+                                 min(room, max(760, root.winfo_reqheight()))))
         enable_edit_menu(root)
         self._load_config_into_ui()
         root.after(150, self._drain)
@@ -493,7 +500,9 @@ class App:
                 "CHAIN: watching a round of ads.\n"
                 "PLAYING: playing the series between rounds.\n"
                 "WAITING: no ads available right now; it starts again by "
-                "itself.")
+                "itself.\n"
+                "NO PHONE: the phone is disconnected. Farming goes on by "
+                "itself once it is back.")
         for var, caption, about in (
                 (self.var_phone, "the phone in use",
                  "The phone the farmer controls, shown by its serial number "
@@ -666,7 +675,10 @@ class App:
                 + ROOT_FEATURES + "\n\nWithout it, farming still works: it "
                 "finds your last unlocked episode on screen instead.")
 
-        # log + buttons
+        # log + buttons. The buttons come first: in a low window, what is
+        # packed last loses its space, and that should be the log.
+        row6 = ttk.Frame(self.root)
+        row6.pack(side="bottom", fill="x", padx=8, pady=(0, 8))
         f_log = ttk.LabelFrame(self.root, text="Activity")
         f_log.pack(fill="both", expand=True, **pad)
         self.txt = tk.Text(f_log, height=8, state="disabled", wrap="none")
@@ -675,8 +687,6 @@ class App:
         sb.pack(side="right", fill="y")
         self.txt.pack(side="left", fill="both", expand=True, padx=(6, 0),
                       pady=6)
-        row6 = ttk.Frame(self.root)
-        row6.pack(fill="x", padx=8, pady=(0, 8))
         ttk.Button(row6, text="Check health",
                    command=self._btn_doctor).pack(side="left", padx=2)
         ttk.Button(row6, text="Open logs folder",
@@ -792,7 +802,7 @@ class App:
         need = min(self.root.winfo_reqwidth(), self.root.winfo_screenwidth())
         if need > self._min_width:
             self._min_width = need
-            self.root.minsize(need, 640)
+            self.root.minsize(need, self._min_height)
             if self.root.winfo_width() < need:
                 self.root.geometry("%dx%d" % (need, self.root.winfo_height()))
 
@@ -810,7 +820,7 @@ class App:
                 today = at[:3] == time.localtime()[:3]
                 self.var_unlock.set("last unlock: " + time.strftime(
                     "%H:%M:%S" if today else "%b %d %H:%M", at))
-            inner = d.get("state")
+            inner = "NO PHONE" if d.get("phone_lost") else d.get("state")
             cur = self.var_state.get()
             if inner and cur.startswith("FARMING"):
                 self.var_state.set("FARMING · " + inner)

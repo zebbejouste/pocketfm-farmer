@@ -1433,6 +1433,56 @@ def hunt_series(xml):
     restart_app()
     return None
 
+# ---------------------------------------------------------------- lost phone
+
+PHONE_RETRY = 30  # s between attempts to reach a phone that is gone
+
+def phone_answers():
+    """Does the phone still answer? A phone that left the Wi-Fi can stay
+    listed as connected for many minutes, so ask it something."""
+    try:
+        return "ok" in (adb("shell", "echo", "ok", timeout=10).stdout or "")
+    except Exception:
+        return False
+
+def reconnect_wifi():
+    """Connect the saved Wi-Fi phone again. A stale entry has to go first."""
+    for verb in ("disconnect", "connect"):
+        try:
+            subprocess.run(["adb", verb, WIFI_ADDR], capture_output=True,
+                           text=True, timeout=15)
+        except Exception:
+            pass
+
+def wait_for_phone():
+    """When the phone is gone, say so, wait until it is back, however long
+    that takes, and open the series again. False if it wasn't gone."""
+    if phone_answers():
+        return False
+    gone = time.time()
+    log("PHONE DISCONNECTED: it doesn't answer. Check that it is on and "
+        + ("on the Wi-Fi, or plug it in" if WIFI_ADDR else "plugged in")
+        + ". Farming goes on by itself once it is back")
+    # Only shown, not kept: the state to resume in stays as it was
+    save_ckpt({**CKPT, "phone_lost": True})
+    said = gone
+    while True:
+        if WIFI_ADDR:
+            reconnect_wifi()
+        if phone_answers():
+            break
+        if time.time() - said >= 1800:
+            said = time.time()
+            log(f"phone still disconnected ({(said - gone) / 60:.0f} min)")
+        time.sleep(PHONE_RETRY)
+    save_ckpt(CKPT)
+    away = time.time() - gone
+    log(f"phone is back after {away / 60:.0f} min; farming goes on")
+    # After a short drop everything is still on screen; later it may be locked
+    if away > 60 and recover_to_app() != "ad":
+        set_state("NAVIGATING")
+    return True
+
 # ---------------------------------------------------------------- main loop
 
 log(f"=== watcher started (PocketFM Farmer {VERSION}) ===")
@@ -1456,6 +1506,8 @@ while True:
             log(f"faster control (uiautomator2): {U2_STATUS}")
         f = focus()
         top = top_activity()
+        if f == "?" and top == "?" and wait_for_phone():
+            continue  # no answer at all: it was gone
         xml = dump()
         screen = classify(f, top, xml)
         log(f"state={CKPT['state']} screen={screen} top={top}")
@@ -1736,6 +1788,14 @@ while True:
         time.sleep(10)
     except SystemExit:
         raise
+    except subprocess.TimeoutExpired as e:
+        try:
+            if not wait_for_phone():
+                log(f"ERROR {e!r}")
+                time.sleep(10)
+        except Exception as e2:
+            log(f"ERROR {e2!r}")
+            time.sleep(10)
     except Exception as e:
         log(f"ERROR {e!r}")
         time.sleep(10)

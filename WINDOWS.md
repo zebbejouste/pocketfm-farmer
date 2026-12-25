@@ -45,7 +45,7 @@ needs to be installed on the computer.
    signature, so Windows warns the first time. It's safe — it only talks to
    your phone.)
 3. A window called **PocketFM Farmer** opens, with its version number in the
-   title (for example **PocketFM Farmer 1.10**). That's all — nothing else to
+   title (for example **PocketFM Farmer 1.11**). That's all — nothing else to
    install.
 
 ## Step 3 — Connect the phone
@@ -208,6 +208,10 @@ farmer finds your last unlocked episode on screen.
      without it.
    - **"No root access"** → the phone must be rooted, and its root app must
      allow **Shell** (`com.android.shell`). Then tick **Use root** again.
+   - **NO PHONE at the top, "PHONE DISCONNECTED" in the log** → the phone
+     went off or left the Wi-Fi, or the cable came out. Bring it back and
+     leave the program open: it reconnects and goes on by itself. If you
+     restarted a Wi-Fi phone, set up Wi-Fi again.
    - **Read phone list is greyed out** → it only works on rooted phones, with
      **Use root** ticked under **Options**. Otherwise paste the series' link.
    - **Read phone list finds nothing** → open the series in the PocketFM app
