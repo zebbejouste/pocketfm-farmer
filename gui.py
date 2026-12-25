@@ -571,21 +571,27 @@ class App:
                         "Copy link), or copy the series' address from "
                         "pocketfm.com.")
                   ).pack(anchor="w", padx=(86, 8), pady=(2, 6))
-        # Series added before, and the phone list for rooted phones
+        # The series already added, and the phone list for rooted phones
         row4 = ttk.Frame(f_series)
-        row4.pack(fill="x", padx=6, pady=(0, 6))
-        ttk.Label(row4, text="Added before:", width=13).pack(side="left")
+        row4.pack(fill="x", padx=6)
+        ttk.Label(row4, text="Your series:", width=13).pack(side="left")
         self.show_cb = ttk.Combobox(row4, width=44, state="readonly")
         self.show_cb.pack(side="left")
         Tooltip(self.show_cb, "Every series you have added, newest first. To "
                 "switch, pick one and press 'Use selected'.")
         ttk.Button(row4, text="Use selected",
                    command=self._btn_use_show).pack(side="left", padx=6)
-        b = ttk.Button(row4, text="Read phone list",
-                       command=self._btn_read_shows)
-        b.pack(side="left")
-        Tooltip(b, "Rooted phones only, with 'Use root' on: adds the series "
-                "you have opened in the PocketFM app to the list.")
+        self.bt_read_shows = ttk.Button(row4, text="Read phone list",
+                                        command=self._btn_read_shows)
+        self.bt_read_shows.pack(side="left")
+        self.var_root_hint = tk.StringVar(value="")
+        lb = ttk.Label(f_series, textvariable=self.var_root_hint)
+        lb.pack(anchor="w", padx=(86, 8), pady=(2, 6))
+        for w in (self.bt_read_shows, lb):
+            Tooltip(w, "Adds the series you have opened in the PocketFM app "
+                    "to the list. Rooted phones only: tick 'Use root' under "
+                    "Options first.\n\nNo root? Paste the series' link "
+                    "above instead.")
 
         # 3 — farm
         f_run = ttk.LabelFrame(self.root, text="3 · Farm")
@@ -687,6 +693,7 @@ class App:
         self._show_wifi_hint(d["wifi"])
         self.var_u2.set(config.option(cfg, "uiautomator2"))
         self.var_root.set(config.option(cfg, "root"))
+        self._show_root_needed()
         self.var_keep.set(config.option(cfg, "keep_playing"))
         s = config.series(cfg)
         if s["title"]:
@@ -1402,9 +1409,20 @@ class App:
                         "connection, then try again."))
         self._check_u2()
 
+    def _show_root_needed(self):
+        """Reading the phone list works only with 'Use root' on."""
+        on = self.var_root.get()
+        self.bt_read_shows.configure(state="normal" if on else "disabled")
+        self.var_root_hint.set(
+            "Read phone list adds the series you have opened in the PocketFM "
+            "app." if on else
+            "Read phone list is only for rooted phones. To turn it on, tick "
+            "Use root under Options.")
+
     def _toggle_root(self):
         on = self.var_root.get()
         config.set_option("root", on)
+        self._show_root_needed()
         self._event("root: %s%s" % ("on" if on else "off", self._restart_hint()))
         if on:
             self._thread(self._check_root)
@@ -1466,7 +1484,7 @@ class App:
                         "This needs a rooted phone, with 'Use root' "
                         "switched on under Options.\n\n"
                         "Alternative: use the series' Share → Copy link and "
-                        "paste it below."))
+                        "paste it into Series link."))
             return
         if not shows:
             self._log("no shows cached on the phone yet — open one in the "

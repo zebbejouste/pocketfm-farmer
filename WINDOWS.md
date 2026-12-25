@@ -85,12 +85,12 @@ Under **2 · Series to farm**:
   or open it on pocketfm.com in your browser and copy the address.
 - **From the phone list (rooted phones only):** tick **Use root** under
   **Options**, open your series once in the PocketFM app, then press **Read
-  phone list**, pick your series from **Added before**, and press **Use
+  phone list**, pick the series from **Your series**, and press **Use
   selected**. See [Use root](#use-root) below.
 
 For a new series the program opens its page on the phone and asks you to
 **confirm the title** — check it's the right series (you can correct it).
-The series then stays in the **Added before** list. To switch back to it
+The series then stays in the **Your series** list. To switch back to it
 later, press **Stop**, pick it and press **Use selected**: there are no more
 questions, and the program remembers how far it was. Then press the big
 **▶ Start farming** button.
@@ -176,7 +176,7 @@ the program read the episode lists PocketFM saves on the phone. It only
 reads, and never changes anything in PocketFM. It turns on:
 
 - **Read phone list:** adds the series you've opened in the PocketFM app to
-  **Added before**
+  **Your series**
 - **Choosing a series:** finds right away where your unlocked episodes end
 - **While farming:** checks that again every 15 minutes, so the farmer
   looks for the next episode in the right place
@@ -208,9 +208,11 @@ farmer finds your last unlocked episode on screen.
      without it.
    - **"No root access"** → the phone must be rooted, and its root app must
      allow **Shell** (`com.android.shell`). Then tick **Use root** again.
-   - **Read phone list finds nothing** → it needs **Use root** on. Open the
-     series in the PocketFM app once, then press **Read phone list** again —
-     or paste the series' link instead.
+   - **Read phone list is greyed out** → it only works on rooted phones, with
+     **Use root** ticked under **Options**. Otherwise paste the series' link.
+   - **Read phone list finds nothing** → open the series in the PocketFM app
+     once, then press **Read phone list** again — or paste the series' link
+     instead.
    - **The last unlocked episode looks out of date** (with **Use root** on) →
      open the series' episode list in the PocketFM app and scroll to your last
      unlocked episode once

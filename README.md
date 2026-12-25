@@ -222,7 +222,7 @@ PocketFM keeps the episode lists it has loaded in its own private folder on the 
 
 | Feature | With root | Without root |
 |---|---|---|
-| **Read phone list** | Adds every series you have opened in the PocketFM app to the list, so you can pick one instead of pasting its link. | Doesn't work. Paste the series' link instead. |
+| **Read phone list** | Adds every series you have opened in the PocketFM app to the list, so you can pick one instead of pasting its link. | Greyed out. Paste the series' link instead. |
 | **Choosing a series** | Finds right away where your unlocked episodes end. | The farmer finds it on screen during the first unlock. |
 | **While farming** | Checks again every 15 minutes where your unlocked episodes end, so it looks for the next episode in the right place. | The farmer keeps track on screen. |
 | **Command line** | `farmer.py series` choices **2** (list the shows on the phone) and **3** (search by name) work. | Only choice **1**, pasting a link. |
@@ -254,7 +254,7 @@ Start with **Check health** on Windows, or `python3 farmer.py doctor`. It checks
 |---|---|
 | The phone isn't found | Tap **Allow** on the phone, try another cable or USB port, then press **Refresh**. |
 | Wi-Fi won't connect | Press **Set up Wi-Fi ...** in step 1 and follow the steps. It has to be done again after the phone restarts. Without the window: connect by USB once and run `adb tcpip 5555`, or on Android 11 and newer turn on **Wireless debugging** and pair with `adb pair`. Then run `python3 farmer.py connect <phone-ip>:<port>`. |
-| **Read phone list** doesn't work | It needs a rooted phone with **Use root** on. Paste the series' link instead. |
+| **Read phone list** is greyed out | It needs a rooted phone with **Use root** ticked under **Options**. Paste the series' link instead. |
 | Nothing happens after Start | Wake and unlock the phone, then press **Connect** again. |
 | It scrolls for a long time looking for the banner | Stop, scroll to the blue banner in the PocketFM app yourself, then start again. See [Start faster](#start-faster). |
 | It opens the wrong page or keeps restarting | Choose the series again. The title must match the PocketFM app exactly. |
