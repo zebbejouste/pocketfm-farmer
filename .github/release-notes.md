@@ -1,4 +1,9 @@
-**What's new in 1.11**
+**What's new in 1.12**
+
+- **It opens the lock screen by itself.** When the phone was on but locked, for example after a restart, the farmer took the lock screen for another app and got stuck. Now it opens a lock screen without a PIN, and **Keep playing** does too.
+- **It tells you when the phone wants its PIN.** The top of the window shows **LOCKED** and the log asks you to unlock the phone. Farming then goes on by itself. This part has not been tried on a real phone with a PIN yet.
+
+**What was new in 1.11**
 
 - **It tells you when the phone is disconnected.** The top of the window shows **NO PHONE** and the log says what to check. Before, it only repeated "other app on top". Once the phone is back, farming goes on by itself, over Wi-Fi too. If you restarted a Wi-Fi phone, set up Wi-Fi again first.
 - **The bottom buttons stay in view on small screens.** The window no longer opens taller than the screen, and in a low window the activity log gets smaller instead of hiding **Check health**, **Open logs folder** and **Reset ...**.
