@@ -76,9 +76,8 @@ ADB is a small program that lets your computer talk to your phone.
 3. **Close Terminal and open it again**
 4. Type `adb version` and press Enter — you should see a version number
 
-> The command-line version hasn't been tested on a Mac. If something doesn't
-> work, please open an issue — or use the [Mac app](README.md#mac-get-started)
-> instead.
+> If something doesn't work, please open an issue — or use the
+> [Mac app](README.md#mac-get-started) instead.
 
 ### Linux
 

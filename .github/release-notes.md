@@ -1,7 +1,7 @@
 **What's new in 1.12**
 
 - **It opens the lock screen by itself.** When the phone was on but locked, for example after a restart, the farmer took the lock screen for another app and got stuck. Now it opens a lock screen without a PIN, and **Keep playing** does too.
-- **It tells you when the phone wants its PIN.** The top of the window shows **LOCKED** and the log asks you to unlock the phone. Farming then goes on by itself. This part has not been tried on a real phone with a PIN yet.
+- **It tells you when the phone wants its PIN.** The top of the window shows **LOCKED** and the log asks you to unlock the phone. Farming then goes on by itself.
 
 **What was new in 1.11**
 
@@ -17,7 +17,6 @@
 
 - **Wi-Fi setup you can follow:** step 1 now has a **Set up USB cable ...** and a **Set up Wi-Fi ...** button. Each one shows the steps for that way, one after the other. The old Wi-Fi address box, which only worked once the phone was set up, is gone.
 - **Connect remembers your Wi-Fi phone:** after restarting the computer, just press **Connect**. If the phone was restarted, it tells you to set up Wi-Fi again.
-- **Not yet tried with a real phone:** the new Wi-Fi steps. If something doesn't match your phone, please report it. The USB cable works as before.
 
 **What was new in 1.8**
 

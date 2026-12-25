@@ -113,7 +113,7 @@ python3 farmer.py run        # start farming; Ctrl+C stops it
 
 Before `run`, see [Start faster](#start-faster). New to the terminal? The [step-by-step guide](START-HERE.md) explains every step.
 
-**On a Mac,** also run `brew install android-platform-tools flock coreutils`. Mac support hasn't been tested.
+**On a Mac,** also run `brew install android-platform-tools flock coreutils`.
 
 ### Run it all day (Linux)
 
