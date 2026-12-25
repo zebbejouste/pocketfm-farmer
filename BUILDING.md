@@ -32,7 +32,7 @@ build a Windows exe **on Windows**, so pick one of these routes:
    built it, as the only files, to a branch named `apple-dmg`. Put a line for
    each in `.github/apple-dmg.sha256`, in the form
    `<checksum>  PocketFMFarmer-arm64.dmg` (from `shasum -a 256`), and commit.
-4. Push a tag that matches `version.py`, such as `v1.9` (the release stops if
+4. Push a tag that matches `version.py`, such as `v1.10` (the release stops if
    they differ). The workflow **Release** builds the Windows and Ubuntu versions
    (and the Intel Mac one, if you didn't add it), checks that they start, adds
    the files from the Macs once their checksums match, and publishes all four

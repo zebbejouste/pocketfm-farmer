@@ -1,4 +1,9 @@
-**What's new in 1.9**
+**What's new in 1.10**
+
+- **Read phone list shows that it needs root.** The button is greyed out until you tick **Use root** under **Options**, and a line below it says so. On a phone without root, paste the series' link instead.
+- **"Added before" is now called "Your series".** It's the same list of every series you've added.
+
+**What was new in 1.9**
 
 - **Wi-Fi setup you can follow:** step 1 now has a **Set up USB cable ...** and a **Set up Wi-Fi ...** button. Each one shows the steps for that way, one after the other. The old Wi-Fi address box, which only worked once the phone was set up, is gone.
 - **Connect remembers your Wi-Fi phone:** after restarting the computer, just press **Connect**. If the phone was restarted, it tells you to set up Wi-Fi again.
