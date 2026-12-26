@@ -46,7 +46,7 @@ needs to be installed on the computer.
    signature, so Windows warns the first time. It's safe — it only talks to
    your phone.)
 3. A window called **PocketFM Farmer** opens, with its version number in the
-   title (for example **PocketFM Farmer 1.12**). That's all — nothing else to
+   title (for example **PocketFM Farmer 1.13**). That's all — nothing else to
    install.
 
 ## Step 3 — Connect the phone

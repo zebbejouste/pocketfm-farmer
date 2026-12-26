@@ -1,4 +1,10 @@
-**What's new in 1.12**
+**What's new in 1.13**
+
+- **It tells you when you've caught up.** Once every episode that's out is unlocked, the top of the window shows **ALL UNLOCKED**. Before, the farmer got stuck on PocketFM's last "Episodes Unlocked" message and kept reopening the app.
+- **It finds new episodes by itself.** Leave it running, and it looks for new episodes every 30 minutes, and right away when you press **Start**. When there are some, it watches the ads and unlocks them. With **Keep playing** on, your series plays meanwhile.
+- **Start looks for the ad button right away,** even if your series is already playing.
+
+**What was new in 1.12**
 
 - **It opens the lock screen by itself.** When the phone was on but locked, for example after a restart, the farmer took the lock screen for another app and got stuck. Now it opens a lock screen without a PIN, and **Keep playing** does too.
 - **It tells you when the phone wants its PIN.** The top of the window shows **LOCKED** and the log asks you to unlock the phone. Farming then goes on by itself.
