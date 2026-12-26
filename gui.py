@@ -501,6 +501,8 @@ class App:
                 "PLAYING: playing the series between rounds.\n"
                 "WAITING: no ads available right now; it starts again by "
                 "itself.\n"
+                "ALL UNLOCKED: every episode that is out is unlocked. It "
+                "looks for new ones every 30 minutes.\n"
                 "NO PHONE: the phone is disconnected. Farming goes on by "
                 "itself once it is back.\n"
                 "LOCKED: the phone wants its PIN, pattern or password. Unlock "
@@ -823,7 +825,9 @@ class App:
                 self.var_unlock.set("last unlock: " + time.strftime(
                     "%H:%M:%S" if today else "%b %d %H:%M", at))
             inner = ("NO PHONE" if d.get("phone_lost") else
-                     "LOCKED" if d.get("phone_locked") else d.get("state"))
+                     "LOCKED" if d.get("phone_locked") else
+                     "ALL UNLOCKED" if d.get("caught_up") and
+                     d.get("state") != "CHAIN" else d.get("state"))
             cur = self.var_state.get()
             if inner and cur.startswith("FARMING"):
                 self.var_state.set("FARMING · " + inner)

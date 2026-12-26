@@ -192,6 +192,8 @@ program remembers how far each series got.
   the farmer waits, and resumes farming shortly after midnight, or sooner if
   ads come back (it checks every 15 minutes). This is normal — no action
   needed. It can play your series meanwhile: see **Keep playing** below
+- When every episode that's out is unlocked, the log says `ALL UNLOCKED`. Leave
+  it running: it looks for new episodes every 30 minutes and unlocks them
 
 ---
 

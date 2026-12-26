@@ -141,6 +141,7 @@ If an ad is already playing when you start, the farmer lets it finish instead of
 - **Keep the phone plugged in, and don't use it.** The program is controlling the screen.
 - **Keep the computer awake.** On Windows, leave the program window open too.
 - **The daily limit is normal.** PocketFM caps ads per day. The program notices, waits, and starts again after the limit resets. To have it play your series meanwhile, turn on [Keep playing](#keep-playing).
+- **When you've caught up, leave it open.** Once every episode that's out is unlocked, the top shows **ALL UNLOCKED**. The program looks for new episodes every 30 minutes and unlocks them by itself.
 
 The top of the window shows what's going on:
 
@@ -150,6 +151,7 @@ The top of the window shows what's going on:
 | **FARMING** | Looking for offers or watching ads. |
 | **WAITING** | No ads right now. At the daily limit it waits for the reset, shortly after midnight, and checks every 15 minutes in case ads come back sooner. When ads just won't load, it tries again within 45 minutes. |
 | **PLAYING** | The same, but playing your series meanwhile, because [Keep playing](#keep-playing) is on. It can also read **PLAYING (keeper)**. |
+| **ALL UNLOCKED** | You've caught up: every episode that's out is unlocked. It looks for new ones every 30 minutes, and right away when you press **Start**. |
 | **wall** | The last episode you've unlocked. It updates after every round of ads. In a series with seasons it then shows PocketFM's own number, such as **E678**, which counts through all seasons. |
 | **chains** | How many unlock offers it has started. |
 | **unlocked** | How many episodes of this series have been unlocked while farming, usually 3 per round of ads. |

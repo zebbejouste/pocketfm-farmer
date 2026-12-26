@@ -115,6 +115,9 @@ Rest the mouse on **phone**, **series**, **wall**, **chains**, **unlocked** or
   ads come back (it checks every 15 minutes). The top bar then shows
   **WAITING**. Nothing for you to do. To unlock the free chapters meanwhile,
   tick **Keep playing** (below); the top bar then shows **PLAYING**.
+- **ALL UNLOCKED** in the top bar means you've caught up: every episode that's
+  out is unlocked. Leave the program open and it looks for new ones every 30
+  minutes, then unlocks them by itself.
 - The top bar shows the state, the wall (last unlocked episode, such as
   **E678**, counted through all seasons), the chain count, and how many
   episodes have been unlocked while farming. The **Activity** box shows

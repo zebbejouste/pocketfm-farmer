@@ -9,7 +9,8 @@ States:
                button at the unlock edge
   CHAIN      — CTA tapped; overlay(s) cycling; closing end-cards
   PLAYING    — media playing, nothing actionable; wait
-  WAITING    — daily ad limit reached and the keep_playing option is off
+  WAITING    — daily ad limit reached, or everything unlocked, and the
+               keep_playing option is off
   RECOVER    — screen unknown / other app / ANR: back, then deep-link relaunch
 
 The target series and the device come from config.json (see farmer.py).
@@ -123,6 +124,10 @@ def adb(*args, timeout=30):
 LOCKED_RE = r'show_detail_episode_lock_message|text="\d+ coins to unlock now"'
 UNLOCKED_RE = r'content-desc="Download Episode"'
 LOAD_MORE_RE = r'text="LOAD MORE[^"]*"'
+# Title of the sheet after a round of ads
+UNLOCKED_SHEET_RE = r'text="Episodes? [^"]*\d Unlocked"'
+# Row of the next episode, which is not out yet: the end of the list
+COMING_SOON_RE = r'(?i)text="COMING SOON"'
 
 def adb_sh(*args):
     return adb("shell", *args).stdout or ""
@@ -402,6 +407,9 @@ CKPT_DEFAULT = {
     "quota_set_at": 0,     # when the limit sheet was last parsed (gate lapses at the next midnight)
     "quota_probe_at": 0,   # epoch: next periodic probe of a parked gate (0 = probe now)
     "quiet_until": 0,      # epoch: a probe cleared the gate, but no ad has loaded yet
+    "caught_up": 0,     # epoch: since when every episode that is out is unlocked (0 = not)
+    "caught_up_to": 0,  # how many episodes were out then
+    "new_check_at": 0,  # epoch: next look for new episodes
 }
 
 LIMIT_IDLE = False  # waiting out the daily limit without playing
@@ -481,6 +489,11 @@ def classify(f, top, xml):
     if node_bounds(xml, r'text="Continue watching ads"') or \
        node_bounds(xml, r'text="Ad-watching progress saved"'):
         return "progress_sheet"
+    # "Episodes 1392–1393 Unlocked / Resume Episode 1197" without a next offer:
+    # that was the last episode that is out. Back does not close this sheet.
+    if node_bounds(xml, UNLOCKED_SHEET_RE) and not node_bounds(xml, CTA_RE) \
+            and node_bounds(xml, r'text="Resume Episode \d[\d,]*"'):
+        return "unlocked_sheet"
     if node_bounds(xml, r'text="Continue [Pp]laying"'):
         return "home"
     if node_bounds(xml, CTA_RE) or node_bounds(xml, r'text="Season \d+"') or \
@@ -515,10 +528,14 @@ def recover_to_app(awake=False):
         xml = dump()
         # An ad is still running and swallowed the link: leave it to the main
         # loop, a blind tap below would click through the ad.
-        if classify(focus(), top_activity(), xml) in ("overlay", "next_ad") \
-                or node_bounds(xml, INAPP_AD_RE):
+        screen = classify(focus(), top_activity(), xml)
+        if screen in ("overlay", "next_ad") or node_bounds(xml, INAPP_AD_RE):
             log("recover: an ad is still on screen; back to the main loop")
             return "ad"
+        if screen == "unlocked_sheet":  # it stays on top of the page
+            close_unlocked_sheet(xml)
+            time.sleep(3)
+            continue
         # Require real series-page markers: the bare series title /
         # "Continue Playing" text also appears on the HOME screen, and that
         # false positive once parked the watcher on home for hours.
@@ -932,6 +949,7 @@ def learn_wall_from_sheet(xml):
         if not seasons:
             CKPT["wall_season"], CKPT["wall_ep"] = 0, ep
         CKPT["unlocked_at"] = time.time()
+        CKPT["caught_up"] = 0  # is there more? The page tells
         LAST_UNLOCK_TAP = 0.0  # that offer is done; the next needs no cooldown
         log(f"unlocked up to {config.ep_label(0, ep)}")
 
@@ -974,17 +992,29 @@ def idle_at_limit(xml):
             set_state("NAVIGATING")
         return False
     if config.keep_playing():
-        if LIMIT_IDLE:
-            LIMIT_IDLE = False
-            log("keep playing was switched on")
-            ms = media_snapshot()
-            if not SERIES_TITLE_RE.search(ms["desc"] or ""):
-                # nothing to resume: the keeper opens the series and plays it
-                log("exiting for playback keeper")
-                raise SystemExit(0)
+        stop_idling()
         return False
     if time.time() >= CKPT.get("quota_probe_at", 0):
         return False  # hunt_series tests whether ads are back
+    idle(xml, f"daily limit active ({left}s left)")
+    return True
+
+def stop_idling():
+    """The keep_playing option is on: was it off a moment ago?"""
+    global LIMIT_IDLE
+    if not LIMIT_IDLE:
+        return
+    LIMIT_IDLE = False
+    log("keep playing was switched on")
+    ms = media_snapshot()
+    if not SERIES_TITLE_RE.search(ms["desc"] or ""):
+        # nothing to resume: the keeper opens the series and plays it
+        log("exiting for playback keeper")
+        raise SystemExit(0)
+
+def idle(xml, why):
+    """Wait a while without playing; `why` is for the log."""
+    global LIMIT_IDLE
     if not LIMIT_IDLE:
         LIMIT_IDLE = True
         # Only once, so the user can still press play themselves
@@ -992,29 +1022,27 @@ def idle_at_limit(xml):
         if ms["state"] == 3 and SERIES_TITLE_RE.search(ms["desc"] or ""):
             pause_playback(xml)
     set_state("WAITING")
-    log(f"daily limit active ({left}s left); waiting without playing "
-        "(keep playing is off)")
+    log(f"{why}; waiting without playing (keep playing is off)")
     time.sleep(30)
-    return True
 
 LIMIT_PLAY_TRIES = 0  # tries in a row to get the series playing at the limit
 
-def play_at_limit(xml, ms, has_target_session, left):
-    """Daily limit reached and keep_playing on: make sure something really
-    plays. The sheet's Resume button doesn't always start the series, and the
+def keep_series_playing(xml, ms, has_target_session, why):
+    """No ads to watch (`why`, for the log) and keep_playing on: make sure
+    something really plays. The limit sheet's Resume button doesn't always start the series, and the
     player may still hold another series, or an ad that belongs to one."""
     global LIMIT_PLAY_TRIES
     if ms["state"] in (3, 6, 8):  # playing, buffering, connecting
         LIMIT_PLAY_TRIES = 0
         set_state("PLAYING")
-        log(f"daily limit active ({left}s left); playback continues")
+        log(f"{why}; playback continues")
         time.sleep(30)
         return
     LIMIT_PLAY_TRIES += 1
     if LIMIT_PLAY_TRIES > 3:
         log("the series does not start playing; exiting for playback keeper")
         raise SystemExit(0)
-    log(f"daily limit active ({left}s left); resuming playback")
+    log(f"{why}; resuming playback")
     n = node_bounds(xml, r'text="Resume"')
     if has_target_session:
         resume_playback(xml)
@@ -1024,6 +1052,148 @@ def play_at_limit(xml, ms, has_target_session, left):
         recover_to_app(awake=True)  # opens the page at that button
         return
     time.sleep(8)
+
+# ---- every episode that is out is unlocked
+
+NEW_EPISODES_CHECK = 1800  # s between looks for new episodes
+SEARCH_LIMIT = 480         # s one search on a fresh page may take
+SEARCHED_AT = 0.0          # last search on a fresh page (0: none since the start)
+SEARCH_UNTIL = 0.0         # that search is still going on
+SHEET_TRIES = 0            # tries in a row to close the unlocked sheet
+
+def close_unlocked_sheet(xml):
+    """Its X is a round button without a name, above the title. Failing that,
+    tap beside the sheet, then its Resume button, then restart the app."""
+    global SHEET_TRIES
+    SHEET_TRIES += 1
+    title = node_bounds(xml, UNLOCKED_SHEET_RE)
+    top = re.search(r'content-desc="Close sheet"[^>]*?bounds="\[\d+,(\d+)\]', xml)
+    top = int(top.group(1)) if top else 0
+    if SHEET_TRIES == 1:
+        for attrs, (x, y) in parse_nodes_lite(xml):
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", attrs["bounds"]))
+            if attrs.get("clickable") == "true" and top <= y < title[1] \
+                    and not attrs.get("text") and not attrs.get("content-desc") \
+                    and max(x2 - x1, y2 - y1) <= px(220):
+                tap(x, y)
+                return
+    resume = node_bounds(xml, r'text="Resume Episode \d[\d,]*"')
+    if SHEET_TRIES <= 2 and top:
+        tap(px(540), top + px(40))
+    elif SHEET_TRIES <= 4 and resume:
+        tap(*resume)
+    else:
+        log("the sheet does not close; restarting the app")
+        SHEET_TRIES = 0
+        adb("shell", "am", "force-stop", PKG)
+        time.sleep(3)
+        recover_to_app()
+
+def episode_count(xml):
+    """The number beside the page's "Episodes" tab: how many episodes are out,
+    locked ones included. None if it is not in sight."""
+    nodes = list(parse_nodes_lite(xml))
+    tab = next((c for a, c in nodes if a.get("text") == "Episodes"), None)
+    if not tab:
+        return None
+    near = [(c[0], a["text"]) for a, c in nodes
+            if re.fullmatch(r"\d[\d,]*", a.get("text", ""))
+            and 0 < c[0] - tab[0] < px(300) and abs(c[1] - tab[1]) < px(60)]
+    return int(min(near)[1].replace(",", "")) if near else None
+
+def unlocked_total():
+    """Running number of the last unlocked episode, as far as known."""
+    return max(CKPT.get("unlocked_to") or 0, CKPT.get("wall_total") or 0,
+               0 if CKPT.get("wall_season") else CKPT.get("wall_ep") or 0)
+
+def all_unlocked(xml):
+    """Does this page show that every episode that is out is unlocked? Either
+    the count matches the last unlocked episode (a page opened earlier can be
+    a few behind), or the row above the coming one can be downloaded."""
+    if node_bounds(xml, CTA_RE) or node_bounds(xml, LOCKED_RE):
+        return False
+    count = episode_count(xml)
+    if count and 0 <= unlocked_total() - count < 10:
+        return True
+    soon = node_bounds(xml, COMING_SOON_RE)
+    rows = sorted(y for _, _, y in parse_eps(xml) if soon and y < soon[1])
+    return len(rows) >= 2 and any(
+        re.search(UNLOCKED_RE, 'content-desc="%s"' % a.get("content-desc", ""))
+        and rows[-2] - px(60) <= c[1] < rows[-1]
+        for a, c in parse_nodes_lite(xml))
+
+def note_all_unlocked(xml):
+    """Remember it, if this page shows that everything is unlocked."""
+    if not all_unlocked(xml):
+        return False
+    CKPT["caught_up_to"] = max(episode_count(xml) or 0, unlocked_total())
+    CKPT["new_check_at"] = time.time() + NEW_EPISODES_CHECK
+    CKPT["quiet_until"] = CKPT["wedged_streak"] = 0
+    CKPT["season_jumps"] = CKPT["hunt_swipes"] = 0
+    CKPT["caught_up"] = time.time()
+    log("ALL UNLOCKED: every episode that is out is unlocked. New ones are "
+        f"looked for every {NEW_EPISODES_CHECK // 60} minutes")
+    return True
+
+def fresh_page(xml):
+    """Open the series page anew. The link alone does nothing while the page
+    is already open: it would go on showing the old list. Leaving it first
+    makes PocketFM load the list again; what plays goes on playing."""
+    global SEARCHED_AT
+    SEARCHED_AT = time.time()
+    if not node_bounds(xml, r'text="Continue [Pp]laying"'):  # not on home
+        adb("shell", "input", "keyevent", "4")
+        time.sleep(2)
+    return recover_to_app()
+
+def look_for_new_episodes(xml):
+    """Everything was unlocked: have new episodes come out since?"""
+    global SEARCH_UNTIL, LIMIT_IDLE
+    CKPT["new_check_at"] = time.time() + NEW_EPISODES_CHECK
+    if fresh_page(xml) == "ad":
+        CKPT["new_check_at"] = time.time() + 120  # no page to look at yet
+        return
+    count = None
+    for i in range(4):
+        xml = dump()
+        count = episode_count(xml)
+        if count or node_bounds(xml, CTA_RE):
+            break
+        swipe(540, 1700, 540, 900, 400)
+        time.sleep(1.5)
+    if wrong_series(xml):
+        return
+    if not node_bounds(xml, CTA_RE) and count \
+            and count <= CKPT.get("caught_up_to", 0):
+        log(f"no new episodes yet ({count:,} are out)")
+        return
+    log(f"new episodes are out ({count:,} now); looking for the ad button"
+        if count else "looking for new episodes")
+    CKPT["caught_up"] = 0
+    LIMIT_IDLE = False
+    SEARCH_UNTIL = time.time() + SEARCH_LIMIT
+    set_state("NAVIGATING")
+
+def idle_all_unlocked(xml):
+    """Everything unlocked: play or wait until new episodes come out. Returns
+    False when hunt_series should carry on instead."""
+    if not CKPT.get("caught_up"):
+        if not note_all_unlocked(xml):
+            return False
+    elif node_bounds(xml, CTA_RE):
+        CKPT["caught_up"] = 0
+        return False
+    elif time.time() >= CKPT.get("new_check_at", 0):
+        look_for_new_episodes(xml)
+        return True
+    if config.keep_playing():
+        stop_idling()
+        ms = media_snapshot()
+        keep_series_playing(xml, ms, bool(SERIES_TITLE_RE.search(
+            ms["desc"] or "")), "everything is unlocked")
+    else:
+        idle(xml, "everything is unlocked")
+    return True
 
 def wrong_series(xml):
     """True if this is another series' page (e.g. the one farmed before was
@@ -1074,8 +1244,13 @@ def end_probe():
     CKPT["season_jumps"] = CKPT["hunt_swipes"] = 0
 
 def restart_app():
+    global SEARCH_UNTIL
     if probing_while_playing():  # a restart would stop the series
         end_probe()
+        return
+    if time.time() < SEARCH_UNTIL:
+        log("no ad button found; waiting on")
+        SEARCH_UNTIL = 0.0
         return
     CKPT["wedged_streak"] = CKPT.get("wedged_streak", 0) + 1
     log("wedged; cold-restarting app")
@@ -1135,10 +1310,13 @@ def back_to_edge(xml):
 def hunt_series(xml):
     """NAVIGATING: find the CTA on the series page (scroll / season jumps).
     Returns False to signal 'mini-player blocking, retry shortly'."""
+    global SEARCH_UNTIL
     if wrong_series(xml):
         return None
     # Before the over-jump guard: which rows are in sight is of no interest
     # while waiting.
+    if idle_all_unlocked(xml):
+        return None
     if idle_at_limit(xml):
         return None
     if time.time() < CKPT.get("quiet_until", 0) and time.time() > \
@@ -1215,12 +1393,14 @@ def hunt_series(xml):
                 recover_to_app(awake=True)  # a fresh page; this one is old
                 return None
         else:
-            play_at_limit(xml, ms, has_target_session, left)
+            keep_series_playing(xml, ms, has_target_session,
+                                f"daily limit active ({left}s left)")
             return None
     # Banner on screen, or an app version with one long list: go for the banner
     # directly. Waiting for playback to get there could take hours.
     # The same while testing a daily limit.
-    direct = bool(cta_here or probing() or node_bounds(xml, SERIES_PAGE_RE))
+    direct = bool(cta_here or probing() or time.time() < SEARCH_UNTIL
+                  or node_bounds(xml, SERIES_PAGE_RE))
     if direct and ms["state"] == 3 and has_target_session \
             and not probing_while_playing(ms):
         log("episode playing; pausing it to go to the ad button")
@@ -1250,6 +1430,11 @@ def hunt_series(xml):
             learn_wall_episode(xml, n)
             tap(*n)
             time.sleep(6)
+            return None
+        if time.time() - max(SEARCHED_AT, LAST_UNLOCK_TAP) > NEW_EPISODES_CHECK:
+            log("looking for the ad button on a fresh page")
+            fresh_page(xml)
+            SEARCH_UNTIL = time.time() + SEARCH_LIMIT
             return None
         log("re-watch playing; waiting for pointer to reach the wall")
         set_state("PLAYING")
@@ -1350,6 +1535,8 @@ def hunt_series(xml):
             time.sleep(6)
             return None
         if back_to_edge(xml_last):
+            return None
+        if note_all_unlocked(xml_last):
             return None
         if node_bounds(xml_last, LOAD_MORE_RE):
             break  # end of the loaded rows; more swipes change nothing
@@ -1515,6 +1702,8 @@ LAST_PROGRESS = 0.0
 LAST_MEDIA = {"position": None}
 STALL_TICKS = 0
 U2_STATUS = U2.status
+SHEET_SINCE = 0.0  # when the unlocked sheet came up
+CKPT["new_check_at"] = 0  # just started: look for new episodes right away
 
 while True:
     try:
@@ -1538,7 +1727,8 @@ while True:
             except Exception as e:
                 log(f"progress tracking error: {e}")
             try:
-                refresh_edge()
+                if not CKPT.get("caught_up"):  # there is no edge then
+                    refresh_edge()
             except Exception as e:
                 log(f"edge refresh error: {e}")
         save_ckpt(CKPT)
@@ -1649,6 +1839,18 @@ while True:
         UNKNOWN_STREAK = 0
 
         # ---- state dispatch ----
+        if screen == "unlocked_sheet":
+            # Right after the last ad the next offer may still be loading
+            SHEET_SINCE = SHEET_SINCE or time.time()
+            if time.time() - SHEET_SINCE < 6:
+                time.sleep(2)
+                continue
+            log("no further offer on this sheet; closing it")
+            close_unlocked_sheet(xml)
+            time.sleep(3)
+            set_state("NAVIGATING")
+            continue
+        SHEET_SINCE, SHEET_TRIES = 0.0, 0
         if screen == "player":
             log("fullscreen player; Back to series page")
             adb("shell", "input", "keyevent", "4")
@@ -1726,6 +1928,7 @@ while True:
                 screen2 = classify(focus(), top2, dump())
                 if screen2 in ("overlay", "unknown", "next_ad", "quota_sheet", "daily_limit",
                                "anr", "other_app", "progress_sheet", "rewards",
+                               "unlocked_sheet",
                                "permission"):
                     log(f"backoff interrupted: {screen2} on top (top={top2}); "
                         f"handing to main loop")
